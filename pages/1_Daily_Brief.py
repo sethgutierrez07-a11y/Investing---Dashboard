@@ -20,6 +20,7 @@ import brief_text as bt
 import holdings_lib as hl
 import idea_state as ist
 import portfolio_state as ps
+import voice_lib as vl
 
 st.set_page_config(page_title="Daily Brief", layout="wide")
 ui.apply()
@@ -281,6 +282,7 @@ sections = bt.write_brief(
 )
 with brief_box:
     if sections:
+        vl.render(sections, ui.greeting()[0] + " Here is your brief.")
         tabs = st.tabs([title for title, _ in sections])
         for tab, (_, bullets) in zip(tabs, sections):
             with tab:
