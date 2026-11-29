@@ -282,7 +282,7 @@ sections = bt.write_brief(
 )
 with brief_box:
     if sections:
-        vl.render(sections, ui.greeting()[0] + " Here is your brief.")
+        vl.render(sections, ui.greeting()[0] + " Here is your brief.", ready=st.session_state.pop("voice_ready", False) is True)
         tabs = st.tabs([title for title, _ in sections])
         for tab, (_, bullets) in zip(tabs, sections):
             with tab:

@@ -114,6 +114,8 @@ html,body{margin:0;background:transparent;font-family:Inter,system-ui,-apple-sys
 button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid __BORDER__;background:transparent;color:__TEXT__;cursor:pointer}
 button.primary{background:__ACCENT__;color:__ONACCENT__;border-color:__ACCENT__}
 button:hover{border-color:__ACCENT__}
+button.ready{animation:ring 1.8s ease-out infinite}
+@keyframes ring{0%{box-shadow:0 0 0 0 __ACCENT__}70%{box-shadow:0 0 0 10px transparent}100%{box-shadow:0 0 0 0 transparent}}
 button:focus-visible{outline:2px solid __ACCENT__;outline-offset:2px}
 button[disabled]{opacity:.5;cursor:default}
 .dot{width:10px;height:10px;border-radius:50%;background:__MUTED__;display:inline-block;margin-right:8px}
@@ -122,15 +124,15 @@ button[disabled]{opacity:.5;cursor:default}
 @keyframes p{50%{opacity:.35}}
 #status{font-size:14px;line-height:1.5;color:__MUTED__;min-height:21px}
 #heard{font-size:13px;color:__MUTED__}
-@media (prefers-reduced-motion:reduce){.live .dot{animation:none}}
+@media (prefers-reduced-motion:reduce){.live .dot,button.ready{animation:none}}
 </style></head><body>
 <div class="wrap" id="box">
   <div class="row">
-    <button class="primary" id="mic" type="button" aria-label="Ask out loud">Tap and ask</button>
+    <button class="primary__READYCLS__" id="mic" type="button" aria-label="Ask out loud">Tap and ask</button>
     <button id="read" type="button">Read my brief</button>
     <button id="stop" type="button" disabled>Stop</button>
   </div>
-  <div id="status" role="status" aria-live="polite"><span class="dot"></span><span id="msg">Tap the mic and say &ldquo;what is today&rsquo;s briefing&rdquo;.</span></div>
+  <div id="status" role="status" aria-live="polite"><span class="dot"></span><span id="msg">__HELLO__</span></div>
   <div id="heard"></div>
 </div>
 <script>
@@ -200,6 +202,7 @@ micBtn.onclick = function () {
   rec.onend = function () { if (box.className.indexOf('live') >= 0) { say('Tap the mic and ask again.'); stopBtn.disabled = true; } };
   try { rec.start(); } catch (err) { say('Could not start the microphone. Use \\u201cRead my brief\\u201d.'); }
 };
+if (__READYFLAG__) { try { micBtn.focus(); } catch (e) {} }
 if (!ANSWERS.all) { readBtn.disabled = true; micBtn.disabled = true; say('There is no brief to read yet.'); }
 </script></body></html>"""
 
@@ -209,9 +212,15 @@ THEMES = {
 }
 
 
-def panel_html(ans: dict[str, str], mode: str = "dark") -> str:
-    """The whole mic panel as one HTML document."""
-    html = PANEL
+HELLO = "Tap the mic and say &ldquo;what is today&rsquo;s briefing&rdquo;."
+HELLO_READY = "Ready. Tap the mic (or press Enter) and say &ldquo;what is today&rsquo;s briefing&rdquo;."
+
+
+def panel_html(ans: dict[str, str], mode: str = "dark", ready: bool = False) -> str:
+    """The whole mic panel as one HTML document. ready=True (you came from the home page shortcut) makes the mic
+    button pulse and take the keyboard focus. A browser still needs your tap before it will open the microphone."""
+    html = PANEL.replace("__READYCLS__", " ready" if ready else "").replace("__HELLO__", HELLO_READY if ready else HELLO)
+    html = html.replace("__READYFLAG__", "true" if ready else "false")
     for token, value in THEMES["light" if mode == "light" else "dark"].items():
         html = html.replace(token, value)
     html = html.replace("__ROUTER__", ROUTER_JS)
@@ -219,7 +228,7 @@ def panel_html(ans: dict[str, str], mode: str = "dark") -> str:
     return html.replace("__ANSWERS__", js_json(ans))      # last, so text in the brief can never be mistaken for a token
 
 
-def render(sections: list[Section], greeting: str = "") -> None:
+def render(sections: list[Section], greeting: str = "", ready: bool = False) -> None:
     """Show the panel in the page. Never lets a voice problem break the brief itself."""
     import streamlit as st
     ans = answers(sections, greeting)
@@ -232,6 +241,6 @@ def render(sections: list[Section], greeting: str = "") -> None:
             import streamlit.components.v1 as components
             show = components.html
         mode = "light" if st.context.theme.type == "light" else "dark"
-        show(panel_html(ans, mode), height=150)
+        show(panel_html(ans, mode, ready), height=150)
     except Exception:
         st.caption("Voice isn't available in this browser. The written brief below is the same.")

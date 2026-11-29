@@ -133,7 +133,8 @@ const vm = require('vm');
 const html = require('fs').readFileSync(0, 'utf8');
 const script = html.split('<script>')[1].split('</script>')[0];
 const spoken = [], els = {};
-const mk = id => (els[id] = { id, textContent: '', className: '', disabled: false, onclick: null });
+let focusedId = null;
+const mk = id => (els[id] = { id, textContent: '', className: '', disabled: false, onclick: null, focus() { focusedId = id; } });
 const doc = { getElementById: id => els[id] || mk(id) };
 ['box','msg','heard','mic','read','stop'].forEach(mk);
 let rec = null, cancelled = 0, startCalls = 0, listenWith = null;
@@ -154,7 +155,7 @@ for (const s of steps) {
   if (s.finish) { const before = els.msg.textContent, stopBefore = els.stop.disabled; utts.forEach(u => u.onend()); out.finish = { before, stopBefore, after: els.msg.textContent, stopAfter: els.stop.disabled }; }
   if (s.error) { els.mic.onclick(); rec.onerror({ error: s.error }); out['err:' + s.error] = els.msg.textContent; }
 }
-out.state = { msg: els.msg.textContent, heard: els.heard.textContent, readDisabled: els.read.disabled, micDisabled: els.mic.disabled, startCalls, cancelled };
+out.state = { focused: focusedId, msg: els.msg.textContent, heard: els.heard.textContent, readDisabled: els.read.disabled, micDisabled: els.mic.disabled, startCalls, cancelled };
 console.log(JSON.stringify(out));
 """
 
@@ -269,3 +270,87 @@ def test_nothing_is_shown_when_there_is_no_brief():
     finally:
         sys.modules["streamlit"] = saved
     assert not st.components.v1.html.called
+
+
+# ---------------------------------------------------------------- the home page shortcut
+def test_ready_mode_makes_the_mic_pulse_and_take_focus_and_default_does_not():
+    on, off = vl.panel_html({"all": "x"}, "dark", ready=True), vl.panel_html({"all": "x"}, "dark")
+    assert 'class="primary ready"' in on and 'class="primary"' in off
+    assert "Ready. Tap the mic" in on and "Ready." not in off
+    assert "if (true) { try { micBtn.focus()" in on and "if (false) { try { micBtn.focus()" in off
+    assert "prefers-reduced-motion" in on and "button.ready{animation:none}" in on
+    for h in (on, off):
+        assert not re.search(r"__[A-Z]+__", h.replace("__ANSWERS__", ""))
+
+
+@needs_node
+def test_ready_mode_puts_the_keyboard_on_the_mic_button():
+    import os
+    for ready, expect in ((True, "mic"), (False, None)):
+        r = subprocess.run([NODE, "-e", HARNESS], input=vl.panel_html(ANS, "dark", ready), capture_output=True, text=True,
+                           env=dict(os.environ, STEPS="[]"))
+        assert json.loads(r.stdout)["state"]["focused"] == expect
+
+
+def run_ui(clicked, switch_error=None):
+    import ui
+    st = MagicMock()
+    st.session_state = {}
+    st.button.return_value = clicked
+    if switch_error:
+        st.switch_page.side_effect = switch_error
+    saved = sys.modules.get("streamlit")
+    sys.modules["streamlit"] = st
+    try:
+        ui.voice_shortcut()
+    finally:
+        sys.modules["streamlit"] = saved
+    return st
+
+
+def test_shortcut_does_nothing_until_clicked():
+    st = run_ui(False)
+    assert st.button.call_args.args[0] == "\U0001f399\ufe0f Ask for today's briefing"
+    assert st.session_state == {} and not st.switch_page.called
+
+
+def test_shortcut_opens_the_daily_brief_ready_to_listen():
+    st = run_ui(True)
+    st.switch_page.assert_called_once_with("pages/1_Daily_Brief.py")
+    assert st.session_state == {"voice_ready": True}
+    assert (ROOT / "pages/1_Daily_Brief.py").exists() and 'st.Page("pages/1_Daily_Brief.py"' in (ROOT / "app.py").read_text()
+
+
+def test_shortcut_falls_back_to_a_note_if_the_page_switch_fails():
+    st = run_ui(True, RuntimeError("not registered"))
+    assert "Daily Brief tab" in str(st.info.call_args)
+
+
+def test_home_page_shows_the_shortcut(monkeypatch):
+    import test_personalized_pages_smoke as sp
+    st, _, snap = sp.run(monkeypatch, "dashboard.py", unlocked=False)
+    labels = [c.args[0] for c in st.button.call_args_list if c.args]
+    assert "\U0001f399\ufe0f Ask for today's briefing" in labels and snap == []
+
+
+def with_flag(monkeypatch, flag):
+    import test_personalized_pages_smoke as sp
+    orig = getattr(sp.make_streamlit, "orig", sp.make_streamlit)         # never wrap an earlier wrapper
+
+    def make(unlocked, extras=""):
+        st = orig(unlocked, extras)
+        if flag:
+            st.session_state["voice_ready"] = True
+        return st
+
+    make.orig = orig
+    monkeypatch.setattr(sp, "make_streamlit", make)
+    return sp.run(monkeypatch, "pages/1_Daily_Brief.py", unlocked=True)
+
+
+def test_brief_page_arrives_ready_only_once_after_the_shortcut(monkeypatch):
+    st, _, _ = with_flag(monkeypatch, True)
+    assert 'class="primary ready"' in st.components.v1.html.call_args.args[0]
+    assert "voice_ready" not in st.session_state                      # used up, so later reruns are quiet
+    st2, _, _ = with_flag(monkeypatch, False)
+    assert 'class="primary ready"' not in st2.components.v1.html.call_args.args[0]
