@@ -18,10 +18,13 @@ import ui
 
 import datetime as dt
 
+import assistant_ctx as ac
+import assistant_ui as au
 import holdings_lib as hl
 import idea_lib as il
 import idea_state as ist
 import learn_lib as ll
+import market_data as md
 import portfolio_state as ps
 
 st.set_page_config(page_title="Investing Dashboard", layout="wide")
@@ -58,6 +61,11 @@ def fetch_quote(symbol: str, api_key: str) -> dict:
     )
     r.raise_for_status()
     return r.json()
+
+
+@st.cache_data(ttl=300, show_spinner=False)  # index, VIX and 10-year closes for the assistant (the Market page loads the same)
+def load_market_core() -> dict:
+    return md.fetch_many(md.CORE)
 
 
 @st.cache_data(ttl=3600)  # analyst consensus doesn't change minute to minute
@@ -134,6 +142,24 @@ def render_consensus_donut(trend: dict):
         ],
     )
     return fig
+
+
+def render_assistant(box, portfolio, quotes, tickers, api_key):
+    """Fill the "ask your dashboard" box. Nothing is loaded until a question arrives."""
+    def make_ctx():
+        return ac.PageContext(
+            portfolio=portfolio, unlocked=ps.is_unlocked(), quotes=quotes, watch=tickers,
+            fetch_quote=lambda s: fetch_quote(s, api_key), load_core=load_market_core, load_history=ps.load_history,
+            weights=ps.weight_lookup(portfolio) if portfolio else {},
+        )
+    try:
+        mode = "light" if st.context.theme.type == "light" else "dark"
+    except Exception:
+        mode = "dark"
+    with box:
+        au.render(make_ctx, mode)
+        st.caption("Ask about your portfolio, the market or your dividends, by voice or by typing. Your holdings are described in percent, "
+                   "never dollars, and answers describe what happened. They are not advice.")
 
 
 def render_portfolio_headline(portfolio, quotes):
@@ -297,7 +323,8 @@ def main():
 
     status_box = st.container()  # filled once the quotes below have loaded
     ui.nav_tiles()
-    ui.voice_shortcut()
+    st.subheader("Ask your dashboard")
+    assistant_box = st.container()  # filled once the quotes below have loaded
     ui.tip_card(ll.tip_of_the_day(ui.today_central()))
     st.write("")
 
@@ -318,6 +345,7 @@ def main():
         st.info("Showing a sample watchlist. Unlock in the sidebar to see this page built around your real holdings.")
 
     if not tickers:
+        render_assistant(assistant_box, portfolio, {}, [], api_key)
         st.info("Add at least one ticker in the sidebar to get started.")
         return
 
@@ -348,6 +376,7 @@ def main():
 
     df = pd.DataFrame(rows)
 
+    render_assistant(assistant_box, portfolio, quotes, tickers, api_key)
     with status_box:
         ui.status_strip(ui.data_status(quotes, ps.configured(), ps.is_unlocked(), portfolio is not None))
 
