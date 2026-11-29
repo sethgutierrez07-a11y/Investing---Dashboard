@@ -297,6 +297,7 @@ def main():
 
     status_box = st.container()  # filled once the quotes below have loaded
     ui.nav_tiles()
+    ui.voice_shortcut()
     ui.tip_card(ll.tip_of_the_day(ui.today_central()))
     st.write("")
 
