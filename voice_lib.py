@@ -106,61 +106,9 @@ def js_json(obj) -> str:
     return s.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
 
-PANEL = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><style>
-html,body{margin:0;background:transparent;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;color:__TEXT__}
-.wrap{border:1px solid __BORDER__;border-radius:12px;padding:14px 16px;background:__CARD__;display:flex;flex-direction:column;gap:10px}
-.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid __BORDER__;background:transparent;color:__TEXT__;cursor:pointer}
-button.primary{background:__ACCENT__;color:__ONACCENT__;border-color:__ACCENT__}
-button:hover{border-color:__ACCENT__}
-button.ready{animation:ring 1.8s ease-out infinite}
-@keyframes ring{0%{box-shadow:0 0 0 0 __ACCENT__}70%{box-shadow:0 0 0 10px transparent}100%{box-shadow:0 0 0 0 transparent}}
-button:focus-visible{outline:2px solid __ACCENT__;outline-offset:2px}
-button[disabled]{opacity:.5;cursor:default}
-.dot{width:10px;height:10px;border-radius:50%;background:__MUTED__;display:inline-block;margin-right:8px}
-.live .dot{background:#d03b3b;animation:p 1.1s ease-in-out infinite}
-.talk .dot{background:__ACCENT__}
-@keyframes p{50%{opacity:.35}}
-#status{font-size:14px;line-height:1.5;color:__MUTED__;min-height:21px}
-#heard{font-size:13px;color:__MUTED__}
-summary{cursor:pointer;font-size:14px;font-weight:600;min-height:28px}
-label{font-size:14px;color:__MUTED__}
-select{font:inherit;min-height:44px;max-width:100%;border-radius:10px;border:1px solid __BORDER__;background:transparent;color:__TEXT__;padding:0 10px}
-select option{color:#000}
-input[type=range]{accent-color:__ACCENT__;min-height:44px;width:160px}
-#vnote{font-size:12px;line-height:1.5;color:__MUTED__;margin-top:8px}
-@media (prefers-reduced-motion:reduce){.live .dot,button.ready{animation:none}}
-</style></head><body>
-<div class="wrap" id="box">
-  <div class="row">
-    <button class="primary__READYCLS__" id="mic" type="button" aria-label="Ask out loud">Tap and ask</button>
-    <button id="read" type="button">Read my brief</button>
-    <button id="stop" type="button" disabled>Stop</button>
-  </div>
-  <details id="vbox">
-    <summary>Voice and speed</summary>
-    <div class="row" style="margin-top:10px">
-      <label for="voice">Voice</label>
-      <select id="voice"></select>
-      <button id="try" type="button">Hear it</button>
-      <button id="tour" type="button">Hear every voice</button>
-    </div>
-    <div class="row" style="margin-top:8px">
-      <label for="rate">Speed</label>
-      <input id="rate" type="range" min="0.7" max="1.4" step="0.05" value="1">
-      <span id="rateval">1.0&times;</span>
-    </div>
-    <div id="vnote"></div>
-  </details>
-  <div id="status" role="status" aria-live="polite"><span class="dot"></span><span id="msg">__HELLO__</span></div>
-  <div id="heard"></div>
-</div>
-<script>
-var ANSWERS = __ANSWERS__;
-var INTENTS = __INTENTS__;
-__ROUTER__
-var synth = window.speechSynthesis || null;
+# Speech and voice-picker code shared by this panel and the home-page assistant (voice_component). It expects elements with the
+# ids box, msg, heard, mic, read, stop, voice, try, tour, rate, rateval, vnote.
+SPEECH_JS = """var synth = window.speechSynthesis || null;
 var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 var box = document.getElementById('box'), msg = document.getElementById('msg'), heard = document.getElementById('heard');
 var micBtn = document.getElementById('mic'), readBtn = document.getElementById('read'), stopBtn = document.getElementById('stop');
@@ -172,7 +120,7 @@ function keep(k, v) { try { if (v === undefined) return localStorage.getItem(k);
 function quality(v) {
   return (/natural|neural|premium|siri/i.test(v.name) ? 4 : 0) + (/enhanced|online|google/i.test(v.name) ? 2 : 0) + (/en-US/i.test(v.lang) ? 1 : 0);
 }
-function pretty(v) { return v.name.replace(/^Microsoft /, '').replace(/ Online/, '').replace(/ - English.*$/, '').replace(/\s+/g, ' ').trim(); }
+function pretty(v) { return v.name.replace(/^Microsoft /, '').replace(/ Online/, '').replace(/ - English.*$/, '').replace(/\\s+/g, ' ').trim(); }
 function current() {
   var saved = keep('briefVoice'), i;
   for (i = 0; i < voices.length; i++) { if (saved && voices[i].name === saved) return voices[i]; }
@@ -238,7 +186,67 @@ function speak(text) {
     synth.speak(u);
   });
 }
-function silence() { if (synth) synth.cancel(); if (rec) { try { rec.abort(); } catch (e) {} } stopBtn.disabled = true; say('Stopped.'); }
+function silence() { if (synth) synth.cancel(); if (rec) { try { rec.abort(); } catch (e) {} } stopBtn.disabled = true; say('Stopped.'); }"""
+
+
+VOICEBOX_HTML = """  <details id="vbox">
+    <summary>Voice and speed</summary>
+    <div class="row" style="margin-top:10px">
+      <label for="voice">Voice</label>
+      <select id="voice"></select>
+      <button id="try" type="button">Hear it</button>
+      <button id="tour" type="button">Hear every voice</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label for="rate">Speed</label>
+      <input id="rate" type="range" min="0.7" max="1.4" step="0.05" value="1">
+      <span id="rateval">1.0&times;</span>
+    </div>
+    <div id="vnote"></div>
+  </details>"""
+
+
+PANEL = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><style>
+html,body{margin:0;background:transparent;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;color:__TEXT__}
+.wrap{border:1px solid __BORDER__;border-radius:12px;padding:14px 16px;background:__CARD__;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid __BORDER__;background:transparent;color:__TEXT__;cursor:pointer}
+button.primary{background:__ACCENT__;color:__ONACCENT__;border-color:__ACCENT__}
+button:hover{border-color:__ACCENT__}
+button.ready{animation:ring 1.8s ease-out infinite}
+@keyframes ring{0%{box-shadow:0 0 0 0 __ACCENT__}70%{box-shadow:0 0 0 10px transparent}100%{box-shadow:0 0 0 0 transparent}}
+button:focus-visible{outline:2px solid __ACCENT__;outline-offset:2px}
+button[disabled]{opacity:.5;cursor:default}
+.dot{width:10px;height:10px;border-radius:50%;background:__MUTED__;display:inline-block;margin-right:8px}
+.live .dot{background:#d03b3b;animation:p 1.1s ease-in-out infinite}
+.talk .dot{background:__ACCENT__}
+@keyframes p{50%{opacity:.35}}
+#status{font-size:14px;line-height:1.5;color:__MUTED__;min-height:21px}
+#heard{font-size:13px;color:__MUTED__}
+summary{cursor:pointer;font-size:14px;font-weight:600;min-height:28px}
+label{font-size:14px;color:__MUTED__}
+select{font:inherit;min-height:44px;max-width:100%;border-radius:10px;border:1px solid __BORDER__;background:transparent;color:__TEXT__;padding:0 10px}
+select option{color:#000}
+input[type=range]{accent-color:__ACCENT__;min-height:44px;width:160px}
+#vnote{font-size:12px;line-height:1.5;color:__MUTED__;margin-top:8px}
+@media (prefers-reduced-motion:reduce){.live .dot,button.ready{animation:none}}
+</style></head><body>
+<div class="wrap" id="box">
+  <div class="row">
+    <button class="primary__READYCLS__" id="mic" type="button" aria-label="Ask out loud">Tap and ask</button>
+    <button id="read" type="button">Read my brief</button>
+    <button id="stop" type="button" disabled>Stop</button>
+  </div>
+__VOICEBOX__
+  <div id="status" role="status" aria-live="polite"><span class="dot"></span><span id="msg">__HELLO__</span></div>
+  <div id="heard"></div>
+</div>
+<script>
+var ANSWERS = __ANSWERS__;
+var INTENTS = __INTENTS__;
+__ROUTER__
+__SPEECH__
 function answer(key) {
   if (key === 'stop') { silence(); return; }
   if (key && ANSWERS[key]) { speak(ANSWERS[key]); return; }
@@ -289,7 +297,7 @@ def panel_html(ans: dict[str, str], mode: str = "dark", ready: bool = False) -> 
     html = html.replace("__READYFLAG__", "true" if ready else "false")
     for token, value in THEMES["light" if mode == "light" else "dark"].items():
         html = html.replace(token, value)
-    html = html.replace("__ROUTER__", ROUTER_JS)
+    html = html.replace("__ROUTER__", ROUTER_JS).replace("__SPEECH__", SPEECH_JS).replace("__VOICEBOX__", VOICEBOX_HTML)
     html = html.replace("__INTENTS__", js_json(INTENTS))
     return html.replace("__ANSWERS__", js_json(ans))      # last, so text in the brief can never be mistaken for a token
 

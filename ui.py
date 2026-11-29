@@ -206,17 +206,6 @@ def deep_dive_button(symbol: str, key: str, label: str = "Open the full deep-div
             st.info("Open the Stock Deep-Dive tab to see it.")
 
 
-def voice_shortcut(key: str = "home_voice") -> None:
-    """One tap from the home page to the Daily Brief with the mic ready to ask for today's briefing."""
-    import streamlit as st
-    if st.button("🎙️ Ask for today's briefing", key=key, help="Opens the Daily Brief with the microphone ready. Tap it and ask out loud."):
-        st.session_state["voice_ready"] = True
-        try:
-            st.switch_page("pages/1_Daily_Brief.py")
-        except Exception:
-            st.info("Open the Daily Brief tab and tap the mic there.")
-
-
 def idea_compact(res: dict, key: str) -> None:
     """Short Stock-of-the-day card for pages that are not the dashboard. `res` is idea_state.screen_today()'s result."""
     import streamlit as st

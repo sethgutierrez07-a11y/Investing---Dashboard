@@ -308,45 +308,12 @@ def test_ready_mode_puts_the_keyboard_on_the_mic_button():
         assert json.loads(r.stdout)["state"]["focused"] == expect
 
 
-def run_ui(clicked, switch_error=None):
-    import ui
-    st = MagicMock()
-    st.session_state = {}
-    st.button.return_value = clicked
-    if switch_error:
-        st.switch_page.side_effect = switch_error
-    saved = sys.modules.get("streamlit")
-    sys.modules["streamlit"] = st
-    try:
-        ui.voice_shortcut()
-    finally:
-        sys.modules["streamlit"] = saved
-    return st
-
-
-def test_shortcut_does_nothing_until_clicked():
-    st = run_ui(False)
-    assert st.button.call_args.args[0] == "\U0001f399\ufe0f Ask for today's briefing"
-    assert st.session_state == {} and not st.switch_page.called
-
-
-def test_shortcut_opens_the_daily_brief_ready_to_listen():
-    st = run_ui(True)
-    st.switch_page.assert_called_once_with("pages/1_Daily_Brief.py")
-    assert st.session_state == {"voice_ready": True}
-    assert (ROOT / "pages/1_Daily_Brief.py").exists() and 'st.Page("pages/1_Daily_Brief.py"' in (ROOT / "app.py").read_text()
-
-
-def test_shortcut_falls_back_to_a_note_if_the_page_switch_fails():
-    st = run_ui(True, RuntimeError("not registered"))
-    assert "Daily Brief tab" in str(st.info.call_args)
-
-
-def test_home_page_shows_the_shortcut(monkeypatch):
+def test_home_page_shows_the_assistant_box_and_no_old_shortcut(monkeypatch):
     import test_personalized_pages_smoke as sp
     st, _, snap = sp.run(monkeypatch, "dashboard.py", unlocked=False)
     labels = [c.args[0] for c in st.button.call_args_list if c.args]
-    assert "\U0001f399\ufe0f Ask for today's briefing" in labels and snap == []
+    assert "\U0001f399\ufe0f Ask for today's briefing" not in labels and snap == []
+    assert "Ask your dashboard" in [c.args[0] for c in st.subheader.call_args_list]
 
 
 def with_flag(monkeypatch, flag):
