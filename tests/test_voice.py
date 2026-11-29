@@ -132,37 +132,53 @@ HARNESS = r"""
 const vm = require('vm');
 const html = require('fs').readFileSync(0, 'utf8');
 const script = html.split('<script>')[1].split('</script>')[0];
-const spoken = [], els = {};
+const spoken = [], els = {}, utts = [];
 let focusedId = null;
-const mk = id => (els[id] = { id, textContent: '', className: '', disabled: false, onclick: null, focus() { focusedId = id; } });
-const doc = { getElementById: id => els[id] || mk(id) };
-['box','msg','heard','mic','read','stop'].forEach(mk);
-let rec = null, cancelled = 0, startCalls = 0, listenWith = null;
+const mk = id => (els[id] = { id, textContent: '', className: '', disabled: false, onclick: null, value: '', children: [], focus() { focusedId = id; },
+  appendChild(c) { this.children.push(c); }, set innerHTML(v) { this.children = []; }, get innerHTML() { return ''; } });
+const doc = { getElementById: id => els[id] || mk(id), createElement: t => ({ tag: t, value: '', text: '' }) };
+['box','msg','heard','mic','read','stop','voice','try','tour','rate','rateval','vnote'].forEach(mk);
+els.rate.value = '1';
+let rec = null, cancelled = 0, startCalls = 0;
 class Utt { constructor(t) { this.text = t; } }
 class Rec { constructor() { rec = this; } start() { startCalls++; this.onstart && this.onstart(); } abort() {} }
-const utts = [];
-const synth = { speak: u => { spoken.push(u.text); utts.push(u); }, cancel: () => { cancelled++; }, getVoices: () => [] };
+const VOICES = JSON.parse(process.env.VOICES || '[]');
+const synth = { speak: u => { spoken.push(u.text); utts.push(u); }, cancel: () => { cancelled++; }, getVoices: () => VOICES };
+const store = { data: {}, getItem(k) { if (process.env.NOSTORE) throw new Error('blocked'); return k in this.data ? this.data[k] : null; },
+  setItem(k, v) { if (process.env.NOSTORE) throw new Error('blocked'); this.data[k] = String(v); } };
+if (process.env.SAVED) JSON.parse(process.env.SAVED).forEach(([k, v]) => store.data[k] = v);
 const win = { speechSynthesis: synth, SpeechRecognition: process.env.NOMIC ? undefined : Rec };
-const ctx = { window: win, document: doc, SpeechSynthesisUtterance: Utt, console };
+const ctx = { window: win, document: doc, SpeechSynthesisUtterance: Utt, localStorage: store, console };
 vm.createContext(ctx);
 vm.runInContext(script, ctx);
 const out = {};
 const hear = t => { els.mic.onclick(); rec.onresult({ results: [[{ transcript: t }]] }); };
 const steps = JSON.parse(process.env.STEPS);
 for (const s of steps) {
-  if (s.say) { spoken.length = 0; hear(s.say); out[s.say] = spoken.slice(); }
-  if (s.click) { spoken.length = 0; utts.length = 0; els[s.click].onclick(); out[s.click] = spoken.slice(); }
+  if (!s.finish) { spoken.length = 0; utts.length = 0; }
+  if (s.say) { hear(s.say); out[s.say] = spoken.slice(); }
+  if (s.click) { els[s.click].onclick(); out[s.click] = spoken.slice(); }
+  if (s.select !== undefined) { els.voice.value = s.select; els.voice.onchange(); out.select = spoken.slice(); }
+  if (s.rate) { els.rate.value = String(s.rate); els.rate.onchange(); out.rate = spoken.slice(); }
   if (s.finish) { const before = els.msg.textContent, stopBefore = els.stop.disabled; utts.forEach(u => u.onend()); out.finish = { before, stopBefore, after: els.msg.textContent, stopAfter: els.stop.disabled }; }
   if (s.error) { els.mic.onclick(); rec.onerror({ error: s.error }); out['err:' + s.error] = els.msg.textContent; }
+  out.last = { voices: utts.map(u => u.voice ? u.voice.name : null), rates: utts.map(u => u.rate) };
 }
-out.state = { focused: focusedId, msg: els.msg.textContent, heard: els.heard.textContent, readDisabled: els.read.disabled, micDisabled: els.mic.disabled, startCalls, cancelled };
+out.state = { focused: focusedId, msg: els.msg.textContent, heard: els.heard.textContent, readDisabled: els.read.disabled, micDisabled: els.mic.disabled, startCalls, cancelled,
+  options: els.voice.children.map(c => c.text), selected: els.voice.value, saved: store.data, rateText: els.rateval.textContent, note: els.vnote.textContent };
 console.log(JSON.stringify(out));
 """
 
 
-def run_panel(ans, steps, nomic=False):
+def run_panel(ans, steps, nomic=False, voices=None, saved=None, nostore=False):
     import os
-    env = dict(os.environ, STEPS=json.dumps(steps), **({"NOMIC": "1"} if nomic else {}))
+    env = dict(os.environ, STEPS=json.dumps(steps), VOICES=json.dumps(voices or []))
+    if nomic:
+        env["NOMIC"] = "1"
+    if saved:
+        env["SAVED"] = json.dumps(list(saved.items()))
+    if nostore:
+        env["NOSTORE"] = "1"
     r = subprocess.run([NODE, "-e", HARNESS], input=vl.panel_html(ans), capture_output=True, text=True, env=env)
     assert r.returncode == 0, r.stderr
     return json.loads(r.stdout)
@@ -354,3 +370,87 @@ def test_brief_page_arrives_ready_only_once_after_the_shortcut(monkeypatch):
     assert "voice_ready" not in st.session_state                      # used up, so later reruns are quiet
     st2, _, _ = with_flag(monkeypatch, False)
     assert 'class="primary ready"' not in st2.components.v1.html.call_args.args[0]
+
+
+# ---------------------------------------------------------------- choosing a voice
+VOICES = [
+    {"name": "Fred", "lang": "en-US"},
+    {"name": "Microsoft Aria Online (Natural) - English (United States)", "lang": "en-US"},
+    {"name": "Samantha", "lang": "en-US"},
+    {"name": "Google UK English Female", "lang": "en-GB"},
+    {"name": "Amelie", "lang": "fr-CA"},                       # not English: must never be offered
+    {"name": "Daniel (Enhanced)", "lang": "en-GB"},
+]
+
+
+@needs_node
+def test_voice_list_is_english_only_best_first_with_clean_names():
+    st = run_panel(ANS, [], voices=VOICES)["state"]
+    assert st["options"][0] == "Automatic (best guess)"
+    assert st["options"][1:] == ["Aria (Natural) (en-US)", "Daniel (Enhanced) (en-GB)", "Google UK English Female (en-GB)", "Fred (en-US)", "Samantha (en-US)"]
+    assert not any("Amelie" in o for o in st["options"]) and len(st["options"]) == 6
+    assert st["selected"] == "" and st["note"].startswith("5 English voices")
+
+
+@needs_node
+def test_automatic_uses_the_best_voice_and_a_picked_voice_is_used_and_remembered():
+    out = run_panel(ANS, [{"click": "read"}, {"select": "Samantha"}, {"click": "read"}], voices=VOICES)
+    assert out["state"]["saved"]["briefVoice"] == "Samantha" and out["state"]["selected"] == "Samantha"
+    assert set(out["last"]["voices"]) == {"Samantha"}
+    first = run_panel(ANS, [{"click": "read"}], voices=VOICES)["last"]["voices"]
+    assert set(first) == {"Microsoft Aria Online (Natural) - English (United States)"}
+
+
+@needs_node
+def test_picking_a_voice_plays_a_short_sample_in_that_voice():
+    out = run_panel(ANS, [{"select": "Fred"}], voices=VOICES)
+    assert out["select"] == ["Your portfolio is up zero point four percent today."] and out["last"]["voices"] == ["Fred"]
+    out = run_panel(ANS, [{"click": "try"}], voices=VOICES, saved={"briefVoice": "Samantha"})
+    assert out["last"]["voices"] == ["Samantha"]
+
+
+@needs_node
+def test_a_saved_voice_that_no_longer_exists_falls_back_to_automatic():
+    out = run_panel(ANS, [{"click": "read"}], voices=VOICES, saved={"briefVoice": "Gone"})
+    assert out["state"]["selected"] == "" and "Aria" in out["last"]["voices"][0]
+
+
+@needs_node
+def test_hear_every_voice_names_each_one_best_first_and_stops_at_fifteen():
+    out = run_panel(ANS, [{"click": "tour"}], voices=VOICES)
+    said = out["tour"]
+    assert len(said) == 5 and said[0].startswith("Aria (Natural). ") and said[-1].startswith("Samantha. ")
+    assert all(s.endswith("today.") for s in said) and out["last"]["voices"][0].startswith("Microsoft Aria")
+    many = [{"name": f"Voice {i:02d}", "lang": "en-US"} for i in range(30)]
+    assert len(run_panel(ANS, [{"click": "tour"}], voices=many)["tour"]) == 15
+    assert "No English voices" in run_panel(ANS, [{"click": "tour"}], voices=[{"name": "Amelie", "lang": "fr-CA"}])["state"]["msg"]
+
+
+@needs_node
+def test_tour_says_when_it_is_finished_and_can_be_stopped():
+    out = run_panel(ANS, [{"click": "tour"}, {"finish": True}], voices=VOICES)
+    assert out["finish"]["before"].startswith("Playing 5 voices") and out["finish"]["stopBefore"] is False
+    assert out["finish"]["after"].startswith("That was the best 5") and out["finish"]["stopAfter"] is True
+
+
+@needs_node
+def test_speed_is_used_remembered_clamped_and_shown():
+    out = run_panel(ANS, [{"rate": 1.25}, {"click": "read"}], voices=VOICES)
+    assert set(out["last"]["rates"]) == {1.25} and out["state"]["saved"]["briefRate"] == "1.25" and out["state"]["rateText"] == "1.25\u00d7"
+    assert set(run_panel(ANS, [{"click": "read"}], voices=VOICES, saved={"briefRate": "1.1"})["last"]["rates"]) == {1.1}
+    assert set(run_panel(ANS, [{"click": "read"}], voices=VOICES, saved={"briefRate": "9"})["last"]["rates"]) == {1.4}
+    assert set(run_panel(ANS, [{"click": "read"}], voices=VOICES, saved={"briefRate": "junk"})["last"]["rates"]) == {1.0}
+
+
+@needs_node
+def test_blocked_storage_never_breaks_the_panel():
+    out = run_panel(ANS, [{"select": "Fred"}, {"rate": 1.2}, {"click": "read"}], voices=VOICES, nostore=True)
+    assert set(out["last"]["rates"]) == {1.2} and out["state"]["saved"] == {}
+
+
+@needs_node
+def test_voice_settings_have_labels_and_a_big_enough_frame():
+    h = vl.panel_html(ANS)
+    assert '<label for="voice">' in h and '<label for="rate">' in h and "<summary>Voice and speed</summary>" in h
+    import inspect
+    assert "height=190" in inspect.getsource(vl.render)

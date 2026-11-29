@@ -124,6 +124,12 @@ button[disabled]{opacity:.5;cursor:default}
 @keyframes p{50%{opacity:.35}}
 #status{font-size:14px;line-height:1.5;color:__MUTED__;min-height:21px}
 #heard{font-size:13px;color:__MUTED__}
+summary{cursor:pointer;font-size:14px;font-weight:600;min-height:28px}
+label{font-size:14px;color:__MUTED__}
+select{font:inherit;min-height:44px;max-width:100%;border-radius:10px;border:1px solid __BORDER__;background:transparent;color:__TEXT__;padding:0 10px}
+select option{color:#000}
+input[type=range]{accent-color:__ACCENT__;min-height:44px;width:160px}
+#vnote{font-size:12px;line-height:1.5;color:__MUTED__;margin-top:8px}
 @media (prefers-reduced-motion:reduce){.live .dot,button.ready{animation:none}}
 </style></head><body>
 <div class="wrap" id="box">
@@ -132,6 +138,21 @@ button[disabled]{opacity:.5;cursor:default}
     <button id="read" type="button">Read my brief</button>
     <button id="stop" type="button" disabled>Stop</button>
   </div>
+  <details id="vbox">
+    <summary>Voice and speed</summary>
+    <div class="row" style="margin-top:10px">
+      <label for="voice">Voice</label>
+      <select id="voice"></select>
+      <button id="try" type="button">Hear it</button>
+      <button id="tour" type="button">Hear every voice</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label for="rate">Speed</label>
+      <input id="rate" type="range" min="0.7" max="1.4" step="0.05" value="1">
+      <span id="rateval">1.0&times;</span>
+    </div>
+    <div id="vnote"></div>
+  </details>
   <div id="status" role="status" aria-live="polite"><span class="dot"></span><span id="msg">__HELLO__</span></div>
   <div id="heard"></div>
 </div>
@@ -143,15 +164,59 @@ var synth = window.speechSynthesis || null;
 var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
 var box = document.getElementById('box'), msg = document.getElementById('msg'), heard = document.getElementById('heard');
 var micBtn = document.getElementById('mic'), readBtn = document.getElementById('read'), stopBtn = document.getElementById('stop');
-var rec = null, voice = null;
+var rec = null, voices = [], rate = 1.0, SAMPLE = 'Your portfolio is up zero point four percent today.';
+var sel = document.getElementById('voice'), tryBtn = document.getElementById('try'), tourBtn = document.getElementById('tour');
+var rateEl = document.getElementById('rate'), rateVal = document.getElementById('rateval'), vnote = document.getElementById('vnote');
 function say(t, cls) { msg.textContent = t; box.className = 'wrap ' + (cls || ''); }
-function pickVoice() {
-  if (!synth) return;
-  var vs = synth.getVoices().filter(function (v) { return /^en/i.test(v.lang); });
-  var pref = /(natural|premium|enhanced|google us|samantha|aaron|ava|allison|zira|aria|jenny)/i;
-  voice = vs.filter(function (v) { return pref.test(v.name); })[0] || vs.filter(function (v) { return /en-US/i.test(v.lang); })[0] || vs[0] || null;
+function keep(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; }
+function quality(v) {
+  return (/natural|neural|premium|siri/i.test(v.name) ? 4 : 0) + (/enhanced|online|google/i.test(v.name) ? 2 : 0) + (/en-US/i.test(v.lang) ? 1 : 0);
 }
-if (synth) { pickVoice(); synth.onvoiceschanged = pickVoice; }
+function pretty(v) { return v.name.replace(/^Microsoft /, '').replace(/ Online/, '').replace(/ - English.*$/, '').replace(/\s+/g, ' ').trim(); }
+function current() {
+  var saved = keep('briefVoice'), i;
+  for (i = 0; i < voices.length; i++) { if (saved && voices[i].name === saved) return voices[i]; }
+  return voices[0] || null;
+}
+function fillList() {
+  if (!synth) return;
+  voices = synth.getVoices().filter(function (v) { return /^en/i.test(v.lang); });
+  voices.sort(function (a, b) { return quality(b) - quality(a) || (a.name < b.name ? -1 : 1); });
+  sel.innerHTML = '';
+  var o = document.createElement('option'); o.value = ''; o.text = 'Automatic (best guess)'; sel.appendChild(o);
+  voices.forEach(function (v) { var p = document.createElement('option'); p.value = v.name; p.text = pretty(v) + ' (' + v.lang + ')'; sel.appendChild(p); });
+  var saved = keep('briefVoice');
+  sel.value = voices.some(function (v) { return v.name === saved; }) ? saved : '';
+  vnote.textContent = voices.length + (voices.length === 1 ? ' English voice' : ' English voices') + ' on this device, best first. '
+    + 'For more natural ones: Edge has free \u201cNatural\u201d voices; on Mac or iPhone add Enhanced or Premium voices in Settings, Accessibility, Spoken Content.';
+}
+function setRate(r, save) { rate = Math.max(0.7, Math.min(1.4, r)); rateEl.value = rate; rateVal.textContent = rate.toFixed(2).replace(/0$/, '') + '\u00d7'; if (save) keep('briefRate', String(rate)); }
+function sample(v, lead) {
+  if (!synth) { say('This browser cannot speak out loud.'); return; }
+  synth.cancel();
+  var u = new SpeechSynthesisUtterance((lead || '') + SAMPLE);
+  var use = v || current(); if (use) { u.voice = use; u.lang = use.lang; } u.rate = rate;
+  synth.speak(u);
+}
+function tour() {
+  if (!synth || !voices.length) { say('No English voices found on this device.'); return; }
+  synth.cancel();
+  var list = voices.slice(0, 15), n = 0;
+  stopBtn.disabled = false; say('Playing ' + list.length + ' voices, best first. Pick one from the list, or tap Stop.', 'talk');
+  list.forEach(function (v) {
+    var u = new SpeechSynthesisUtterance(pretty(v) + '. ' + SAMPLE);
+    u.voice = v; u.lang = v.lang; u.rate = rate;
+    u.onend = function () { n++; if (n === list.length) { stopBtn.disabled = true; say('That was the best ' + list.length + '. Pick one from the list.'); } };
+    synth.speak(u);
+  });
+}
+if (synth) { fillList(); synth.onvoiceschanged = fillList; }
+setRate(parseFloat(keep('briefRate')) || 1.0, false);
+sel.onchange = function () { keep('briefVoice', sel.value); sample(current(), ''); };
+rateEl.onchange = function () { setRate(parseFloat(rateEl.value), true); sample(current(), ''); };
+rateEl.oninput = function () { setRate(parseFloat(rateEl.value), false); };
+tryBtn.onclick = function () { sample(current(), ''); };
+tourBtn.onclick = tour;
 function chunks(text) {
   var parts = text.match(/[^.!?]+[.!?]*/g) || [text], out = [], cur = '';
   parts.forEach(function (p) { if ((cur + p).length > 180 && cur) { out.push(cur); cur = p; } else { cur += p; } });
@@ -165,8 +230,9 @@ function speak(text) {
   stopBtn.disabled = false; say('Reading…', 'talk');
   list.forEach(function (c, i) {
     var u = new SpeechSynthesisUtterance(c.trim());
-    if (voice) u.voice = voice;
-    u.lang = voice ? voice.lang : 'en-US'; u.rate = 1.0;
+    var v = current();
+    if (v) u.voice = v;
+    u.lang = v ? v.lang : 'en-US'; u.rate = rate;
     u.onend = function () { n++; if (n === list.length) { stopBtn.disabled = true; say('Done. Tap the mic to ask again.'); } };
     u.onerror = function () { stopBtn.disabled = true; };
     synth.speak(u);
@@ -241,6 +307,6 @@ def render(sections: list[Section], greeting: str = "", ready: bool = False) -> 
             import streamlit.components.v1 as components
             show = components.html
         mode = "light" if st.context.theme.type == "light" else "dark"
-        show(panel_html(ans, mode, ready), height=150)
+        show(panel_html(ans, mode, ready), height=190)
     except Exception:
         st.caption("Voice isn't available in this browser. The written brief below is the same.")
