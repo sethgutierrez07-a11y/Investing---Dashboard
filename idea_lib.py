@@ -239,11 +239,11 @@ def split_stocks_funds(symbols: list[str], class_by_symbol: dict[str, str], name
 
 # ---- analyst consensus ring ----
 RATING_ORDER = [  # key, label, colour (dark green -> light green -> neutral gray -> red -> dark red)
-    ("strongBuy", "Strong Buy", "#0f6b2a"),
-    ("buy", "Buy", "#4caf50"),
-    ("hold", "Hold", "#9aa0a6"),
-    ("sell", "Sell", "#e05252"),
-    ("strongSell", "Strong Sell", "#9b1c1c"),
+    ("strongBuy", "Strong Buy", "#3f7d4c"),
+    ("buy", "Buy", "#8fbf8f"),
+    ("hold", "Hold", "#b9ab92"),
+    ("sell", "Sell", "#e08a6c"),
+    ("strongSell", "Strong Sell", "#a8432f"),
 ]
 
 

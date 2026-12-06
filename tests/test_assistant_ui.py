@@ -173,7 +173,7 @@ def test_chips_are_built_once_and_ask_their_question():
 @needs_node
 def test_theme_colors_are_applied():
     out = run([{"render": {"theme": au.theme_args("light")}}])
-    assert out["styles"]["--accent"] == "#0369a1" and out["styles"]["--card"] == "#ffffff"
+    assert out["styles"]["--accent"] == "#7a5a1c" and out["styles"]["--card"] == "#fffdf8"
 
 
 @needs_node

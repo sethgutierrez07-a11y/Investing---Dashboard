@@ -31,8 +31,10 @@ CHIPS = ["What's my biggest driver today?", "How's the market?", "What are my ex
 
 COMPONENT = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><style>
-:root{--text:#e6edf7;--muted:#9fb0c8;--border:#243350;--card:#111a2e;--accent:#38bdf8;--onaccent:#06101f}
-html,body{margin:0;background:transparent;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--text)}
+@import url('https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap');
+
+:root{--text:#f2e8d5;--muted:#b9ab92;--border:#3a3122;--card:#17120b;--accent:#d4a85a;--onaccent:#0c0a07}
+html,body{margin:0;background:transparent;font-family:Jost,Inter,system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--text)}
 .wrap{border:1px solid var(--border);border-radius:12px;padding:14px 16px;background:var(--card);display:flex;flex-direction:column;gap:10px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--text);cursor:pointer}
@@ -43,7 +45,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 button[disabled]{opacity:.5;cursor:default}
 input[type=text]{font:inherit;flex:1 1 220px;min-width:0;min-height:44px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--text);padding:0 12px}
 .dot{width:10px;height:10px;border-radius:50%;background:var(--muted);display:inline-block;margin-right:8px}
-.live .dot{background:#d03b3b;animation:p 1.1s ease-in-out infinite}
+.live .dot{background:#d0603f;animation:p 1.1s ease-in-out infinite}
 .talk .dot{background:var(--accent)}
 @keyframes p{50%{opacity:.35}}
 #asked{font-size:13px;color:var(--muted)}

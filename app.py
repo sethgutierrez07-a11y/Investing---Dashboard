@@ -22,5 +22,5 @@ pages = [
 
 import orrery  # noqa: E402
 
-orrery.switch()  # "Orrery look" on/off, in the sidebar of every page
+orrery.switch()  # "Show the orrery" on/off, in the sidebar of every page
 st.navigation(pages, position="top").run()

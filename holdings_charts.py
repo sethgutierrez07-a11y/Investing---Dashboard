@@ -10,23 +10,24 @@ from __future__ import annotations
 
 import plotly.graph_objects as go
 
-SANS = "Inter, system-ui, -apple-system, 'Segoe UI', sans-serif"
+SANS = "Jost, Inter, system-ui, -apple-system, 'Segoe UI', sans-serif"
 
-# Cool slate neutrals to match the app theme (.streamlit/config.toml). "surface" is the chart background
+# Warm brass-and-night neutrals to match the app theme (.streamlit/config.toml, the Orrery look). "surface" is the chart background
 # the palettes were validated against; "panel" is the tooltip card.
 TOKENS = {
-    "light": {"surface": "#f5f8fc", "panel": "#ffffff", "grid": "#e3eaf3", "muted": "#7b8aa0", "text": "#0f172a", "text2": "#475569", "blue": "#2a78d6"},
-    "dark": {"surface": "#0b1120", "panel": "#111a2e", "grid": "#1d2a45", "muted": "#7b8aa0", "text": "#e6edf7", "text2": "#aab6ca", "blue": "#3987e5"},
+    "light": {"surface": "#f7f3ea", "panel": "#fffdf8", "grid": "#e6dcc8", "muted": "#857a66", "text": "#1c1a16", "text2": "#5e594e", "blue": "#7a5a1c"},
+    "dark": {"surface": "#0c0a07", "panel": "#17120b", "grid": "#2e2619", "muted": "#9a8f7c", "text": "#f2e8d5", "text2": "#cbbd9f", "blue": "#d4a85a"},
 }
 # Entity -> colour (fixed order slots 1-6; the same class is always the same colour)
 CLASS_COLORS = {
-    "light": {"ETF": "#2a78d6", "Stock": "#eb6834", "Cash": "#1baf7a", "Fund": "#eda100",
-              "Bond": "#e87ba4", "Crypto": "#008300", "Other": "#7b8aa0"},
-    "dark": {"ETF": "#3987e5", "Stock": "#d95926", "Cash": "#199e70", "Fund": "#c98500",
-             "Bond": "#d55181", "Crypto": "#0ca30c", "Other": "#7b8aa0"},
+    "light": {"ETF": "#8a6420", "Stock": "#3f6f9e", "Cash": "#3f7d4c", "Fund": "#a0522d",
+              "Bond": "#7f4f7c", "Crypto": "#2a7068", "Other": "#7a705e"},
+    "dark": {"ETF": "#d4a85a", "Stock": "#7aa6d6", "Cash": "#8fbf8f", "Fund": "#d9895a",
+             "Bond": "#c89ac5", "Crypto": "#6fc0b4", "Other": "#9a8f7c"},
 }
-GOOD, CRITICAL = "#0ca30c", "#d03b3b"
-DARK_TEXT_ON = {"Fund"}  # yellow fills take dark label ink, everything else white
+GOOD, CRITICAL = "#4f9a5e", "#d0603f"
+DARK_TEXT_ON = {"Fund"}  # kept for older callers; label ink now follows the mode (see INK)
+INK = {"dark": "#0c0a07", "light": "#ffffff"}  # dark mode fills are light, light mode fills are deep
 
 
 def _base_layout(mode: str, height: int) -> dict:
@@ -81,7 +82,7 @@ def mix_bar(mix, mode: str = "dark") -> go.Figure:
                 x=[share], y=[""], orientation="h", name=cls,
                 marker=dict(color=colors.get(cls, colors["Other"]), line=dict(color=t["surface"], width=2)),
                 text=[f"{share:.0f}%" if share >= 7 else ""], textposition="inside", insidetextanchor="middle",
-                textfont=dict(color="#0b0b0b" if cls in DARK_TEXT_ON else "#ffffff", size=15, family=SANS),
+                textfont=dict(color=INK[mode], size=15, family=SANS),
                 hovertemplate=f"<b>{cls}</b><br>{share:.1f}% of portfolio<extra></extra>",
             )
         )

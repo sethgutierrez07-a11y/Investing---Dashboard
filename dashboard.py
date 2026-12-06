@@ -134,6 +134,8 @@ def render_consensus_donut(trend: dict):
     fig.update_layout(
         height=260,
         margin=dict(l=10, r=10, t=10, b=10),
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",  # sit on the page, like every other chart
+        font=dict(family="Jost, Inter, system-ui, sans-serif"),
         legend=dict(orientation="v", y=0.5),
         annotations=[
             dict(
