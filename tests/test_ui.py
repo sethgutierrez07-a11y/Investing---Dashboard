@@ -56,7 +56,7 @@ def run_apply(typ="light", state=None):
 
 
 def test_apply_injects_one_style_block_for_the_active_theme():
-    for typ, expect in (("light", "#0369a1"), ("dark", "#38bdf8")):
+    for typ, expect in (("light", "#7a5a1c"), ("dark", "#d4a85a")):
         st, calls = run_apply(typ)
         first = calls[0]
         assert first.args[0].startswith("<style>") and first.args[0].rstrip().endswith("</style>")

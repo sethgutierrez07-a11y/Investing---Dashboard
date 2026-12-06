@@ -82,7 +82,7 @@ def test_consensus_slices_order_colours_and_zero_filter():
     s = il.consensus_slices({"strongBuy": 12, "buy": 15, "hold": 6, "sell": 0, "strongSell": 1})
     assert [x[0] for x in s] == ["Strong Buy", "Buy", "Hold", "Strong Sell"]   # best to worst, no empty Sell
     assert [x[1] for x in s] == [12, 15, 6, 1]
-    assert s[0][2] == "#0f6b2a" and s[-1][2] == "#9b1c1c"
+    assert s[0][2] == "#3f7d4c" and s[-1][2] == "#a8432f"
     assert il.consensus_slices({}) == [] and il.consensus_slices(None) == []
 
 

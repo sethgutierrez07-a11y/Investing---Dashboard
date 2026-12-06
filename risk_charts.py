@@ -10,7 +10,7 @@ import plotly.graph_objects as go
 
 from holdings_charts import CRITICAL, TOKENS, _base_layout
 
-SERIES = {"light": {"a": "#2a78d6", "b": "#eb6834"}, "dark": {"a": "#3987e5", "b": "#d95926"}}
+SERIES = {"light": {"a": "#8a6420", "b": "#3f6f9e"}, "dark": {"a": "#d4a85a", "b": "#7aa6d6"}}
 
 
 def _layout(mode: str, height: int, **overrides) -> dict:

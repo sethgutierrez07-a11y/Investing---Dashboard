@@ -11,10 +11,10 @@ import plotly.graph_objects as go
 
 from holdings_charts import CRITICAL, TOKENS, _base_layout
 
-SERIES = {"light": {"a": "#2a78d6", "b": "#eb6834"}, "dark": {"a": "#3987e5", "b": "#d95926"}}
+SERIES = {"light": {"a": "#8a6420", "b": "#3f6f9e"}, "dark": {"a": "#d4a85a", "b": "#7aa6d6"}}
 # fixed slots for up to five tickers, then grey for everything else
-STACK = {"light": ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4"],
-         "dark": ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181"]}
+STACK = {"light": ["#8a6420", "#3f6f9e", "#3f7d4c", "#a0522d", "#7f4f7c"],
+         "dark": ["#d4a85a", "#7aa6d6", "#8fbf8f", "#d9895a", "#c89ac5"]}
 
 
 def _layout(mode: str, height: int, **overrides) -> dict:

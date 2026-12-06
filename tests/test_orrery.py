@@ -23,26 +23,26 @@ def test_theme_css_is_one_unbroken_block(m):
     c = orrery.theme_css(m)
     assert "\n\n" not in c and "{p[" not in c and "{{" not in c and "}}" not in c
     assert c.count("{") == c.count("}")
-    for needle in ("stApp", "stSidebar", "orr-spin", "orr-orb", "prefers-reduced-motion", ".ix-hello"):
+    for needle in ("Cormorant Garamond", "Cinzel", "orr-spin", "orr-orb", "prefers-reduced-motion", ".ix-hello-big"):
         assert needle in c
 
 
-def test_modes_differ_and_unknown_mode_falls_back_to_dark():
-    assert orrery.theme_css("light") != orrery.theme_css("dark") == orrery.theme_css("whatever")
-
-
-@pytest.mark.parametrize("m", ["light", "dark"])
-def test_theme_text_is_readable(m):
-    p = orrery.PALETTE[m]
-    for key in ("text", "muted", "brass"):
-        assert ratio(p[key], p["bg"]) >= 4.5, (m, key)
-        assert ratio(p[key], p["sidebar"]) >= 4.5, (m, key)
+def test_theme_css_takes_its_colours_from_the_one_palette():
+    assert ui.PALETTE["dark"]["card_border"] in orrery.theme_css("dark")
+    assert ui.PALETTE["light"]["card_border"] in orrery.theme_css("light")
+    assert orrery.theme_css("whatever") == orrery.theme_css("dark")
 
 
 def test_scene_text_is_readable_on_its_night_sky():
     for colr in (orrery.INK, orrery.DIM, orrery.RING):
         assert ratio(colr, orrery.SKY) >= 4.5
     assert ratio(orrery.SKY, orrery.UP) >= 4.5         # today's number printed on the sun
+
+
+def test_the_scene_sky_is_the_app_background():
+    import tomllib
+    theme = tomllib.loads((ROOT / ".streamlit" / "config.toml").read_text())["theme"]
+    assert orrery.SKY == theme["dark"]["backgroundColor"] == ui.PALETTE["dark"]["bg"]
 
 
 # ---------------------------------------------------------------- switch + ui.apply
@@ -59,23 +59,25 @@ def run_apply(state):
     return st.markdown.call_args_list[0].args[0]
 
 
-def test_orrery_is_on_by_default_and_layers_on_top_of_the_normal_sheet():
-    sheet = run_apply({})
+@pytest.mark.parametrize("state", [{}, {orrery.KEY: False}])
+def test_the_theme_is_always_on_and_the_switch_only_hides_the_scene(state):
+    sheet = run_apply(state)
     assert sheet.startswith("<style>\n@import url(")              # @import only works as the first rule
     assert ui.css("dark") in sheet and orrery.theme_css("dark") in sheet
-    assert sheet.index(ui.css("dark")) < sheet.index(orrery.theme_css("dark"))   # overrides come last
+    assert sheet.index(ui.css("dark")) < sheet.index(orrery.theme_css("dark"))   # type touches come last
 
 
-def test_switching_it_off_gives_back_the_classic_sheet_exactly():
-    assert run_apply({orrery.KEY: False}) == f"<style>\n{ui.css('dark')}\n</style>"
-
-
-def test_a_broken_session_state_falls_back_to_classic():
+def test_scene_shows_by_default_and_hides_when_switched_off():
     st = MagicMock()
-    st.session_state.get.side_effect = RuntimeError("no session")
     saved = sys.modules.get("streamlit")
     sys.modules["streamlit"] = st
     try:
+        st.session_state = {}
+        assert orrery.is_on() is True
+        st.session_state = {orrery.KEY: False}
+        assert orrery.is_on() is False
+        st.session_state = MagicMock()
+        st.session_state.get.side_effect = RuntimeError("no session")
         assert orrery.is_on() is False
     finally:
         sys.modules["streamlit"] = saved

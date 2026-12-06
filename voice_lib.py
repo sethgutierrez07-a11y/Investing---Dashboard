@@ -208,7 +208,9 @@ VOICEBOX_HTML = """  <details id="vbox">
 
 PANEL = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><style>
-html,body{margin:0;background:transparent;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;color:__TEXT__}
+@import url('https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap');
+
+html,body{margin:0;background:transparent;font-family:Jost,Inter,system-ui,-apple-system,'Segoe UI',sans-serif;color:__TEXT__}
 .wrap{border:1px solid __BORDER__;border-radius:12px;padding:14px 16px;background:__CARD__;display:flex;flex-direction:column;gap:10px}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid __BORDER__;background:transparent;color:__TEXT__;cursor:pointer}
@@ -219,7 +221,7 @@ button.ready{animation:ring 1.8s ease-out infinite}
 button:focus-visible{outline:2px solid __ACCENT__;outline-offset:2px}
 button[disabled]{opacity:.5;cursor:default}
 .dot{width:10px;height:10px;border-radius:50%;background:__MUTED__;display:inline-block;margin-right:8px}
-.live .dot{background:#d03b3b;animation:p 1.1s ease-in-out infinite}
+.live .dot{background:#d0603f;animation:p 1.1s ease-in-out infinite}
 .talk .dot{background:__ACCENT__}
 @keyframes p{50%{opacity:.35}}
 #status{font-size:14px;line-height:1.5;color:__MUTED__;min-height:21px}
@@ -281,8 +283,8 @@ if (!ANSWERS.all) { readBtn.disabled = true; micBtn.disabled = true; say('There 
 </script></body></html>"""
 
 THEMES = {
-    "dark": {"__TEXT__": "#e6edf7", "__MUTED__": "#9fb0c8", "__BORDER__": "#243350", "__CARD__": "#111a2e", "__ACCENT__": "#38bdf8", "__ONACCENT__": "#06101f"},
-    "light": {"__TEXT__": "#0f172a", "__MUTED__": "#475569", "__BORDER__": "#c4d2e4", "__CARD__": "#ffffff", "__ACCENT__": "#0369a1", "__ONACCENT__": "#ffffff"},
+    "dark": {"__TEXT__": "#f2e8d5", "__MUTED__": "#b9ab92", "__BORDER__": "#3a3122", "__CARD__": "#17120b", "__ACCENT__": "#d4a85a", "__ONACCENT__": "#0c0a07"},
+    "light": {"__TEXT__": "#1c1a16", "__MUTED__": "#5e594e", "__BORDER__": "#ddd5c4", "__CARD__": "#fffdf8", "__ACCENT__": "#7a5a1c", "__ONACCENT__": "#fffdf8"},
 }
 
 

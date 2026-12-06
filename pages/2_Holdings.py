@@ -30,7 +30,7 @@ import portfolio_state as ps
 st.set_page_config(page_title="Holdings", layout="wide")
 ui.apply()
 
-GOOD, CRITICAL = "#0ca30c", "#d03b3b"
+GOOD, CRITICAL = hc.GOOD, hc.CRITICAL
 CHART_CFG = {"displayModeBar": False}
 
 

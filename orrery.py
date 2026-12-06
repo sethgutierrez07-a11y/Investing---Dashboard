@@ -1,9 +1,12 @@
 """
-The Orrery look: a brass-and-night theme layer, plus an animated orrery of your holdings for the home page.
+The Orrery look: the app's brass-and-night theme, plus an animated orrery of your holdings on the home page.
 
 How it fits in:
-  * ui.apply() adds theme_css() on top of the normal stylesheet when the look is on (every page).
-  * The switch lives in the sidebar (app.py), so turning it off brings back the classic look instantly.
+  * The colours are the app's base theme: .streamlit/config.toml (Streamlit's own widgets, tables, tabs),
+    ui.PALETTE (the CSS layer) and holdings_charts (every chart). That keeps everything matching.
+  * theme_css() adds what those can't: the Cinzel and Cormorant type touches and the scene's animation.
+    ui.apply() always includes it.
+  * The sidebar switch (app.py) shows or hides the orrery on the home page.
   * scene() draws the orrery: one planet per holding, sized by its share of your portfolio, orbiting
     faster the more it moved today, and backward when it is down. Pure: plain numbers in, HTML out.
 
@@ -23,26 +26,13 @@ MAX_BODIES = 6               # planets drawn; the rest are summarised as "+N mor
 FONTS = ("@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600"
          "&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap');")
 
-PALETTE = {
-    "dark": {
-        "bg": "#0c0a07", "sidebar": "#120e09", "text": "#f2e8d5", "muted": "#b9ab92", "brass": "#d4a85a",
-        "brass2": "#e9c46a", "border": "rgba(212,168,90,.26)", "panel": "rgba(212,168,90,.05)",
-        "input": "#15110b", "glow": "rgba(212,168,90,.22)", "stars": True,
-    },
-    "light": {
-        "bg": "#f7f3ea", "sidebar": "#efe8d8", "text": "#1c1a16", "muted": "#5e594e", "brass": "#7a5a1c",
-        "brass2": "#a8823c", "border": "rgba(122,90,28,.28)", "panel": "#fffdf8",
-        "input": "#fffdf8", "glow": "rgba(168,130,60,.16)", "stars": False,
-    },
-}
-
 # Colours inside the scene (it keeps its own night-sky backdrop in both light and dark mode).
 SKY, RING, INK, DIM = "#0c0a07", "#d4a85a", "#f2e8d5", "#b9ab92"
 UP, DOWN, FLAT = "#e9c46a", "#7aa6d6", "#e9e2cf"
 
 
 def is_on() -> bool:
-    """Whether the viewer has the Orrery look switched on (on by default; off if Streamlit can't say)."""
+    """Whether the orrery is shown on the home page (on by default; off if Streamlit can't say)."""
     try:
         import streamlit as st
         return bool(st.session_state.get(KEY, True))
@@ -54,41 +44,24 @@ def switch() -> None:
     """The sidebar switch. Called once from app.py so it shows on every page."""
     import streamlit as st
     with st.sidebar:
-        st.toggle("Orrery look", key=KEY, value=True,
-                  help="Brass-and-night theme with a live orrery of your holdings. Turn off for the classic look.")
+        st.toggle("Show the orrery", key=KEY, value=True,
+                  help="The live orrery of your holdings on the home page. The brass theme stays either way.")
 
 
 def theme_css(m: str = "dark") -> str:
-    """Overrides for one mode, appended after ui.css(). No blank lines: Markdown ends an HTML block at one."""
-    p = PALETTE["light" if m == "light" else "dark"]
-    stars = ("radial-gradient(rgba(242,232,213,.30) 1px, transparent 1.6px), radial-gradient(rgba(242,232,213,.18) 1px, transparent 1.6px),"
-             if p["stars"] else "")
-    star_size = "97px 97px, 151px 151px," if p["stars"] else ""
+    """Type touches and the scene's animation, appended after ui.css(). Colours come from ui.PALETTE.
+    No blank lines: Markdown ends an HTML block at one."""
+    import ui
+    p = ui.PALETTE["light" if m == "light" else "dark"]
+    serif = "'Cormorant Garamond', Georgia, serif"
     rules = f"""
-[data-testid="stApp"] {{ background-color: {p['bg']}; color: {p['text']}; background-image: {stars} radial-gradient(1000px 500px at 50% -12%, {p['glow']}, transparent 64%); background-size: {star_size} auto; background-position: 0 0, 40px 60px, 0 0; background-attachment: fixed; }}
-[data-testid="stSidebar"] {{ background-color: {p['sidebar']}; background-image: none; border-right: 1px solid {p['border']}; }}
-[data-testid="stMainBlockContainer"] h1, [data-testid="stMainBlockContainer"] h2, [data-testid="stMainBlockContainer"] h3 {{ font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; letter-spacing: 0; }}
+[data-testid="stMainBlockContainer"] h1, [data-testid="stMainBlockContainer"] h2, [data-testid="stMainBlockContainer"] h3 {{ font-family: {serif}; font-weight: 600; letter-spacing: 0; }}
 [data-testid="stMainBlockContainer"] h1 {{ font-size: 3rem; }}
-[data-testid="stMainBlockContainer"] h1::after {{ background: linear-gradient(90deg, {p['brass']}, {p['brass2']}); box-shadow: 0 0 16px {p['glow']}; }}
-[data-testid="stMetricValue"] {{ font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: 2.4rem; letter-spacing: 0; }}
-[data-testid="stMetricLabel"] p {{ color: {p['muted']}; opacity: 1; }}
-[data-testid="stVerticalBlockBorderWrapper"] {{ border-color: {p['border']}; }}
-[data-testid="stVerticalBlockBorderWrapper"]:is(:has([data-testid="stMetric"]), :has(.ix-tile-note)):not(:has([data-testid="stVerticalBlockBorderWrapper"])) {{ background: {p['panel']}; border-color: {p['border']}; box-shadow: none; }}
-[data-testid="stVerticalBlockBorderWrapper"]:is(:has([data-testid="stMetric"]), :has(.ix-tile-note)):not(:has([data-testid="stVerticalBlockBorderWrapper"])):hover {{ border-color: {p['brass']}; box-shadow: 0 0 0 1px {p['brass']}, 0 8px 28px -12px {p['glow']}; }}
-[data-testid="stMarkdownContainer"] a {{ color: {p['brass']}; }}
-[data-baseweb="tab-highlight"] {{ background-color: {p['brass']}; box-shadow: 0 0 12px {p['glow']}; }}
-[data-testid="stBaseButton-primary"] {{ background-color: {p['brass']}; border-color: {p['brass']}; color: {p['bg']}; }}
-[data-testid^="stBaseButton"]:hover {{ border-color: {p['brass']}; box-shadow: 0 0 0 1px {p['brass']}, 0 6px 22px -10px {p['glow']}; }}
-[data-baseweb="input"] > div, [data-baseweb="select"] > div, [data-baseweb="textarea"] {{ background-color: {p['input']}; border-color: {p['border']}; }}
-[data-testid="stMainBlockContainer"] hr {{ background: linear-gradient(90deg, transparent, {p['brass']}, transparent); opacity: .5; }}
-.ix-eyebrow, .ix-label, .ix-hello-small {{ color: {p['brass']}; font-family: 'Cinzel', Georgia, serif; }}
-.ix-chip {{ border-color: {p['border']}; background: {p['panel']}; }}
-.ix-tile-note {{ color: {p['muted']}; }}
-.ix-tip {{ font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.3rem; }}
-.ix-hello {{ background: {p['bg']}; }}
-.ix-hello-big {{ font-family: 'Cormorant Garamond', Georgia, serif; color: {p['text']}; }}
-.ix-hello-rule {{ background: linear-gradient(90deg, {p['brass']}, {p['brass2']}); }}
-.orr-scene {{ border: 1px solid {p['border']}; border-radius: 14px; overflow: hidden; margin: .4rem 0 1.2rem 0; background: {SKY}; }}
+[data-testid="stMetricValue"] {{ font-family: {serif}; font-weight: 600; font-size: 2.4rem; letter-spacing: 0; }}
+.ix-eyebrow, .ix-label, .ix-hello-small {{ font-family: 'Cinzel', Georgia, serif; }}
+.ix-tip {{ font-family: {serif}; font-size: 1.3rem; }}
+.ix-hello-big {{ font-family: {serif}; }}
+.orr-scene {{ border: 1px solid {p['card_border']}; border-radius: 14px; overflow: hidden; margin: .4rem 0 1.2rem 0; background: {SKY}; }}
 .orr-orb {{ animation: orr-spin linear infinite; }}
 .orr-rev {{ animation-direction: reverse; }}
 .orr-tw {{ animation: orr-tw 3.5s ease-in-out infinite; }}

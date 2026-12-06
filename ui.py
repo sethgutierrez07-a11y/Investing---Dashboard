@@ -17,30 +17,29 @@ from __future__ import annotations
 import datetime as dt
 from html import escape
 
-# Mode-specific colors for the CSS layer. Chart colors stay in holdings_charts (validated palette).
+# Mode-specific colors for the CSS layer (the Orrery look). Chart colors stay in holdings_charts.
 PALETTE = {
     "dark": {
-        "accent": "#38bdf8", "accent2": "#a78bfa", "glow": "rgba(56,189,248,.38)",
-        "card": "linear-gradient(160deg, rgba(56,189,248,.060), rgba(167,139,250,.030) 60%, rgba(255,255,255,.015))",
-        "card_border": "rgba(120,150,200,.22)", "card_hover": "rgba(56,189,248,.60)", "card_shadow": "0 1px 0 rgba(255,255,255,.04) inset",
-        "hair": "rgba(148,163,184,.30)", "muted": "rgba(230,237,247,.64)", "faint": "rgba(148,163,184,.16)",
-        "page": ("radial-gradient(1100px 520px at 8% -12%, rgba(56,189,248,.13), transparent 62%),"
-                 "radial-gradient(900px 440px at 100% -8%, rgba(167,139,250,.10), transparent 58%),"
-                 "linear-gradient(rgba(148,163,184,.035) 1px, transparent 1px),"
-                 "linear-gradient(90deg, rgba(148,163,184,.035) 1px, transparent 1px)"),
-        "page_size": "auto, auto, 46px 46px, 46px 46px",
-        "ok": "#2bb673", "warn": "#e8a317", "off": "#8b98ad", "info": "#38bdf8", "bg": "#0b1120",
+        "accent": "#d4a85a", "accent2": "#e9c46a", "glow": "rgba(212,168,90,.30)",
+        "card": "linear-gradient(160deg, rgba(212,168,90,.070), rgba(212,168,90,.020) 60%, rgba(255,255,255,.010))",
+        "card_border": "rgba(212,168,90,.24)", "card_hover": "rgba(212,168,90,.65)", "card_shadow": "0 1px 0 rgba(255,255,255,.03) inset",
+        "hair": "rgba(212,168,90,.35)", "muted": "rgba(242,232,213,.68)", "faint": "rgba(212,168,90,.10)",
+        "page": ("radial-gradient(rgba(242,232,213,.30) 1px, transparent 1.6px),"
+                 "radial-gradient(rgba(242,232,213,.16) 1px, transparent 1.6px),"
+                 "radial-gradient(rgba(242,232,213,.22) 1.2px, transparent 1.8px),"
+                 "radial-gradient(1000px 500px at 50% -12%, rgba(212,168,90,.16), transparent 64%)"),
+        "page_size": "97px 89px, 151px 167px, 263px 241px, auto",
+        "ok": "#8fcf9a", "warn": "#e9a23b", "off": "#9a8f7c", "info": "#d4a85a", "bg": "#0c0a07",
     },
     "light": {
-        "accent": "#0369a1", "accent2": "#6d4fd6", "glow": "rgba(3,105,161,.22)",
-        "card": "linear-gradient(180deg, #ffffff, rgba(255,255,255,.82))",
-        "card_border": "rgba(15,23,42,.11)", "card_hover": "rgba(3,105,161,.55)",
-        "card_shadow": "0 1px 2px rgba(15,23,42,.05), 0 10px 26px -14px rgba(15,23,42,.14)",
-        "hair": "rgba(15,23,42,.18)", "muted": "rgba(15,23,42,.62)", "faint": "rgba(15,23,42,.08)",
-        "page": ("radial-gradient(1000px 460px at 6% -14%, rgba(3,105,161,.08), transparent 62%),"
-                 "radial-gradient(800px 400px at 100% -10%, rgba(109,79,214,.06), transparent 58%)"),
-        "page_size": "auto, auto",
-        "ok": "#0b8a55", "warn": "#b7791f", "off": "#64748b", "info": "#0369a1", "bg": "#f5f8fc",
+        "accent": "#7a5a1c", "accent2": "#a8823c", "glow": "rgba(168,130,60,.24)",
+        "card": "linear-gradient(180deg, #fffdf8, rgba(255,253,248,.86))",
+        "card_border": "rgba(122,90,28,.18)", "card_hover": "rgba(122,90,28,.55)",
+        "card_shadow": "0 1px 2px rgba(60,40,10,.05), 0 10px 26px -14px rgba(60,40,10,.16)",
+        "hair": "rgba(28,26,22,.18)", "muted": "rgba(28,26,22,.66)", "faint": "rgba(122,90,28,.08)",
+        "page": "radial-gradient(1000px 460px at 50% -14%, rgba(168,130,60,.12), transparent 62%)",
+        "page_size": "auto",
+        "ok": "#2f6b3a", "warn": "#a86a12", "off": "#6f675a", "info": "#7a5a1c", "bg": "#f7f3ea",
     },
 }
 
@@ -71,7 +70,7 @@ h1, h2, h3 {{ letter-spacing: -0.02em; }}
 [data-testid="stMainBlockContainer"] h3 {{ font-weight: 650; }}
 [data-testid="stCaptionContainer"] {{ line-height: 1.55; }}
 [data-testid="stMetricLabel"] p {{ text-transform: uppercase; letter-spacing: .09em; font-size: .70rem; font-weight: 600; opacity: .72; }}
-[data-testid="stMetricValue"] {{ font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-weight: 600; font-size: 2rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }}
+[data-testid="stMetricValue"] {{ font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: 2rem; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }}
 [data-testid="stMetricDelta"] {{ font-variant-numeric: tabular-nums; font-weight: 600; }}
 [data-testid="stVerticalBlockBorderWrapper"]:is(:has([data-testid="stMetric"]), :has(.ix-tile-note)):not(:has([data-testid="stVerticalBlockBorderWrapper"])) {{ background: {p['card']}; border-color: {p['card_border']}; box-shadow: {p['card_shadow']}; transition: border-color .2s ease, box-shadow .2s ease; }}
 [data-testid="stVerticalBlockBorderWrapper"]:is(:has([data-testid="stMetric"]), :has(.ix-tile-note)):not(:has([data-testid="stVerticalBlockBorderWrapper"])):hover {{ border-color: {p['card_hover']}; box-shadow: 0 0 0 1px {p['card_hover']}, 0 8px 28px -12px {p['glow']}; }}
@@ -103,7 +102,7 @@ button[data-baseweb="tab"] {{ font-weight: 600; letter-spacing: .01em; }}
 .ix-hello-inner {{ text-align: center; padding: 0 1.5rem; animation: ix-hello-in 1.1s cubic-bezier(.2,.7,.2,1) both; }}
 @keyframes ix-hello-in {{ from {{ opacity: 0; transform: translateY(12px); filter: blur(5px); }} to {{ opacity: 1; transform: none; filter: none; }} }}
 .ix-hello-small {{ font-size: .78rem; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; color: {p['accent']}; margin-bottom: .9rem; }}
-.ix-hello-big {{ font-family: 'Space Grotesk', Inter, system-ui, sans-serif; font-weight: 600; font-size: clamp(2rem, 6vw, 3.6rem); letter-spacing: -0.03em; line-height: 1.1; }}
+.ix-hello-big {{ font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: clamp(2rem, 6vw, 3.6rem); letter-spacing: -0.03em; line-height: 1.1; }}
 .ix-hello-rule {{ width: 0; height: 3px; margin: 1.2rem auto 0 auto; border-radius: 3px; background: linear-gradient(90deg, {p['accent']}, {p['accent2']}); animation: ix-hello-rule 1.1s .5s ease forwards; }}
 @keyframes ix-hello-rule {{ to {{ width: 84px; }} }}
 @media (prefers-reduced-motion: reduce) {{ .ix-hello {{ animation-duration: 1.6s; }} .ix-hello-inner {{ animation: none; }} .ix-hello-rule {{ animation: none; width: 84px; }} }}
@@ -116,10 +115,7 @@ def apply() -> None:
     import streamlit as st
     import orrery
     m = mode()
-    if orrery.is_on():  # the Orrery look layers on top; switched in the sidebar (app.py)
-        sheet = f"{orrery.FONTS}\n{css(m)}\n{orrery.theme_css(m)}"
-    else:
-        sheet = css(m)
+    sheet = f"{orrery.FONTS}\n{css(m)}\n{orrery.theme_css(m)}"  # @import must come first
     st.markdown(f"<style>\n{sheet}\n</style>", unsafe_allow_html=True)
     welcome()
 

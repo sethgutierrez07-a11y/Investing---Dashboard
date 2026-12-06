@@ -18,7 +18,7 @@ def _layout(mode: str, height: int, **overrides) -> dict:
     d.update(overrides)
     return d
 
-SERIES = {"light": {"strategy": "#2a78d6", "benchmark": "#eb6834"}, "dark": {"strategy": "#3987e5", "benchmark": "#d95926"}}
+SERIES = {"light": {"strategy": "#8a6420", "benchmark": "#3f6f9e"}, "dark": {"strategy": "#d4a85a", "benchmark": "#7aa6d6"}}
 
 
 def equity_chart(curves: dict, mode: str = "dark", split=None, height: int = 360) -> go.Figure:

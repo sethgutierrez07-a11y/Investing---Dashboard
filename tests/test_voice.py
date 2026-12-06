@@ -85,7 +85,7 @@ def test_text_that_looks_like_a_template_token_is_not_substituted():
 
 def test_panel_follows_the_theme_and_has_no_leftover_tokens():
     d, l = vl.panel_html({"all": "x"}, "dark"), vl.panel_html({"all": "x"}, "light")
-    assert "#38bdf8" in d and "#0369a1" in l and d != l and vl.panel_html({"all": "x"}, "??") == d
+    assert "#d4a85a" in d and "#7a5a1c" in l and d != l and vl.panel_html({"all": "x"}, "??") == d
     for h in (d, l):
         assert not re.search(r"__[A-Z]+__", h.replace("__ANSWERS__", ""))
         assert 'aria-live="polite"' in h and 'aria-label="Ask out loud"' in h and "prefers-reduced-motion" in h

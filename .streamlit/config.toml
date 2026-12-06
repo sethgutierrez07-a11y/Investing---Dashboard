@@ -6,10 +6,11 @@
 gatherUsageStats = false
 
 [theme]
-# Typography: Inter for text, Space Grotesk for headings, JetBrains Mono for code.
+# The Orrery look: brass on a night sky (dark) or ivory (light). Jost for text, Cormorant Garamond for
+# headings, JetBrains Mono for code.
 # (Fonts load from Google Fonts; if blocked, the browser falls back to its default sans-serif.)
-font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
-headingFont = "'Space Grotesk':https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap"
+font = "Jost:https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap"
+headingFont = "'Cormorant Garamond':https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&display=swap"
 codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
 baseRadius = "0.75rem"
 buttonRadius = "0.6rem"
@@ -18,41 +19,41 @@ showSidebarBorder = true
 linkUnderline = false
 
 [theme.dark]
-primaryColor = "#38bdf8"
-backgroundColor = "#0b1120"
-secondaryBackgroundColor = "#111a2e"
-textColor = "#e6edf7"
-linkColor = "#7dd3fc"
-borderColor = "#243350"
-dataframeBorderColor = "#1d2a45"
-dataframeHeaderBackgroundColor = "#14203a"
-codeBackgroundColor = "#0f182b"
-greenColor = "#2bb673"
-redColor = "#e5575b"
-blueColor = "#38bdf8"
-violetColor = "#a78bfa"
+primaryColor = "#d4a85a"
+backgroundColor = "#0c0a07"
+secondaryBackgroundColor = "#17120b"
+textColor = "#f2e8d5"
+linkColor = "#e9c46a"
+borderColor = "#3a3122"
+dataframeBorderColor = "#2e2619"
+dataframeHeaderBackgroundColor = "#1d170e"
+codeBackgroundColor = "#15110b"
+greenColor = "#8fcf9a"
+redColor = "#ef8a76"
+blueColor = "#d4a85a"
+violetColor = "#c8b2e0"
 
 [theme.dark.sidebar]
-backgroundColor = "#080d19"
-secondaryBackgroundColor = "#101830"
-borderColor = "#1b2740"
+backgroundColor = "#120e09"
+secondaryBackgroundColor = "#1a140c"
+borderColor = "#2e2619"
 
 [theme.light]
-primaryColor = "#0369a1"
-backgroundColor = "#f5f8fc"
-secondaryBackgroundColor = "#e9eff7"
-textColor = "#0f172a"
-linkColor = "#0369a1"
-borderColor = "#d3deec"
-dataframeBorderColor = "#d3deec"
-dataframeHeaderBackgroundColor = "#e9eff7"
-codeBackgroundColor = "#e9eff7"
-greenColor = "#0b8a55"
-redColor = "#cf3338"
-blueColor = "#0369a1"
-violetColor = "#6d4fd6"
+primaryColor = "#7a5a1c"
+backgroundColor = "#f7f3ea"
+secondaryBackgroundColor = "#efe8d8"
+textColor = "#1c1a16"
+linkColor = "#7a5a1c"
+borderColor = "#ddd5c4"
+dataframeBorderColor = "#ddd5c4"
+dataframeHeaderBackgroundColor = "#efe8d8"
+codeBackgroundColor = "#efe8d8"
+greenColor = "#2f6b3a"
+redColor = "#a8432f"
+blueColor = "#7a5a1c"
+violetColor = "#6d4f8a"
 
 [theme.light.sidebar]
-backgroundColor = "#eaf0f8"
-secondaryBackgroundColor = "#ffffff"
-borderColor = "#d3deec"
+backgroundColor = "#efe8d8"
+secondaryBackgroundColor = "#fffdf8"
+borderColor = "#ddd5c4"
