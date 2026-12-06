@@ -145,3 +145,130 @@ def test_scene_escapes_symbols_and_caps_the_planets():
 def test_no_quotes_at_all_still_draws_a_calm_orrery():
     html = orrery.scene(*orrery.bodies(W, {}, []))
     assert "orr-orb" not in html and "—" in html and "Biggest help" not in html
+
+
+# ---------------------------------------------------------------- since-purchase view
+G = {"SCHD": 6.2, "VOO": 14.8, "QQQM": 19.3}
+
+
+def test_since_view_puts_bigger_growth_farther_out():
+    assert orrery.since_radius(19.3, 19.3) == 186 and orrery.since_radius(0, 19.3) == 80 == orrery.since_radius(-4, 19.3)
+    assert orrery.since_radius(6.2, 19.3) < orrery.since_radius(14.8, 19.3) < orrery.since_radius(19.3, 19.3)
+    assert orrery.since_radius(None, 19.3) == 80
+
+
+def test_since_summary_is_the_share_weighted_gain():
+    planets, real = orrery.bodies(W, Q, [], G)
+    sm = orrery.summary(planets, real, "Since purchase")
+    assert sm["value"] == pytest.approx((42 * 6.2 + 33.5 * 14.8 + 24.5 * 19.3) / 100)
+    assert sm["best"] == ("QQQM", 19.3) and sm["worst"] == ("SCHD", 6.2)
+    html = orrery.scene(planets, real, "Since purchase")
+    for s in ("SINCE PURCHASE (WEIGHTED)", "+12.3%", "Grown most · QQQM +19.3%", "Farther out = grown more", "+6.2% since purchase"):
+        assert s in html, s
+    assert 'orr-orb orr-rev" style="transform-origin:600px' not in html                # every gain is positive: nothing backward
+
+
+def test_since_view_needs_your_holdings():
+    planets, real = orrery.bodies({}, Q, ["AAPL", "VOO"])
+    assert orrery.scene(planets, real, "Since purchase") == orrery.scene(planets, real, "Today")
+
+
+# ---------------------------------------------------------------- clicking
+def test_interactive_scene_makes_every_planet_and_name_a_button():
+    planets, real = orrery.bodies(W, Q, [], G)
+    html = orrery.scene(planets, real, interactive=True)
+    for s in W:
+        assert html.count(f'data-sym="{s}"') == 2                                  # the planet and its legend row
+    assert html.count('tabindex="0"') == 6 and html.count('role="button"') == 6
+    assert "Click a planet or a name for details" in html
+    assert "data-sym" not in orrery.scene(planets, real)                           # the plain version stays inert
+
+
+def test_picked_planet_is_ringed_and_its_name_highlighted():
+    planets, real = orrery.bodies(W, Q, [], G)
+    plain, picked = orrery.scene(planets, real, interactive=True), orrery.scene(planets, real, picked="VOO", interactive=True)
+    assert picked.count('stroke-dasharray="4 4"') == 1 and plain.count('stroke-dasharray="4 4"') == 0
+    assert 'opacity="0.14"' in picked and 'opacity="0.14"' not in plain
+
+
+def test_symbols_are_escaped_inside_button_attributes():
+    html = orrery.scene(*orrery.bodies({'"><b>': 5.0}, {}, []), interactive=True)
+    assert '"><b>' not in html and "&quot;&gt;&lt;b&gt;" in html
+
+
+def test_next_pick_opens_switches_closes_and_ignores_repeats():
+    assert orrery.next_pick(None, {"sym": "VOO", "n": "1"}, None) == ("VOO", "1")
+    assert orrery.next_pick("VOO", {"sym": "QQQM", "n": "2"}, "1") == ("QQQM", "2")
+    assert orrery.next_pick("QQQM", {"sym": "QQQM", "n": "3"}, "2") == (None, "3")      # click it again: close
+    assert orrery.next_pick("VOO", {"sym": "QQQM", "n": "2"}, "2") == ("VOO", "2")       # same click seen twice
+    for junk in (None, "VOO", 5, {"n": "9"}, MagicMock()):
+        assert orrery.next_pick("VOO", junk, "2") == ("VOO", "2")
+
+
+def test_details_show_holdings_info_only_when_unlocked():
+    planets, real = orrery.bodies(W, Q, [], G)
+    d = orrery.details("QQQM", planets, Q, {"QQQM": "Invesco NASDAQ 100"}, real)
+    assert d["price"] == 248.1 and d["move"] == 1.64 and d["share"] == 24.5 and d["gain"] == 19.3
+    assert d["impact"] == pytest.approx(24.5 * 1.64 / 100) and d["name"] == "Invesco NASDAQ 100"
+    lp, lr = orrery.bodies({}, Q, ["VOO"])
+    ld = orrery.details("VOO", lp, Q, {}, lr)
+    assert ld["share"] is None and ld["impact"] is None and ld["gain"] is None and ld["price"] == 612.3
+    assert orrery.details("NOPE", planets, Q, {}, real) is None
+
+
+def test_component_page_is_self_contained():
+    h = orrery.component_html()
+    assert "__" not in h.replace("__proto__", "") and "<script src" not in h
+    assert "orr-spin" in h and "animation-play-state: paused" in h and "streamlit:componentReady" in h
+    assert "setComponentValue" in h and "keydown" in h                              # mouse and keyboard
+
+
+# ---------------------------------------------------------------- on the page
+def run_show(value=None, state=None, weights=W, comp_error=False):
+    st = MagicMock()
+    st.session_state = {} if state is None else state
+    st.segmented_control.return_value = "Today"
+    comp = MagicMock(return_value=value, side_effect=RuntimeError("no component") if comp_error else None)
+    st.components.v1.declare_component.return_value = comp
+    def cols(spec):
+        out = [MagicMock() for _ in range(spec if isinstance(spec, int) else len(spec))]
+        for c in out:
+            c.button.return_value = False                                          # real buttons are False until clicked
+        return out
+    st.columns.side_effect = cols
+    st.button.return_value = False
+    st.pills.return_value = None
+    st.rerun.side_effect = RuntimeError("rerun")
+    orrery._COMPONENT = None
+    saved = sys.modules.get("streamlit")
+    sys.modules["streamlit"] = st
+    try:
+        try:
+            orrery.show(weights, Q, ["SCHD", "VOO", "QQQM"], G, {"VOO": "Vanguard S&P 500"})
+        except RuntimeError as e:
+            assert str(e) == "rerun"
+    finally:
+        sys.modules["streamlit"] = saved
+    return st, comp
+
+
+def test_a_click_is_remembered_and_the_page_redraws_once():
+    state = {}
+    st, comp = run_show({"sym": "VOO", "n": "a"}, state)
+    assert state["orrery_pick"] == "VOO" and state["orrery_seen"] == "a" and st.rerun.called
+    html = comp.call_args.kwargs["html"]
+    assert 'data-sym="VOO"' in html and comp.call_args.kwargs["key"] == "orrery_comp"
+
+
+def test_the_picked_planet_gets_its_card_with_a_deep_dive_button():
+    state = {"orrery_pick": "VOO", "orrery_seen": "a"}
+    st, comp = run_show({"sym": "VOO", "n": "a"}, state)
+    assert not st.rerun.called and "VOO" in str(st.markdown.call_args_list)
+    assert any("Open VOO in Stock Deep-Dive" in str(c) for c in st.button.call_args_list)
+
+
+def test_locked_has_no_view_switch_and_a_broken_component_falls_back_to_names():
+    st, _ = run_show(weights={})
+    assert not st.segmented_control.called
+    st, _ = run_show(comp_error=True)
+    assert st.pills.called and any('class="orr-scene"' in str(c) for c in st.markdown.call_args_list)

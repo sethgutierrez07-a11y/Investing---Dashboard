@@ -385,7 +385,7 @@ def main():
         ui.status_strip(ui.data_status(quotes, ps.configured(), ps.is_unlocked(), portfolio is not None))
     if orrery.is_on():
         with orrery_box:
-            orrery.show(weights, quotes, tickers)
+            orrery.show(weights, quotes, tickers, gains, dict(zip(df["Symbol"], df["Name"])))
 
     if portfolio:
         render_portfolio_headline(portfolio, quotes)
