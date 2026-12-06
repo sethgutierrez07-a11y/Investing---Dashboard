@@ -11,9 +11,10 @@ How it fits in:
       Today view: orbiting faster the more it moved today, and backward when it is down.
       Since-purchase view: the farther out, the more it has grown since you bought it.
     Pure: plain numbers in, HTML out.
-  * show() puts it on the page as a small component (plain HTML, no build step, like the Ask box) so a
-    click on a planet, or its name, reaches Python; a detail card with a Deep-Dive button opens below.
-    Orbits pause while the pointer is over the scene, so moving planets are easy to click.
+  * show() puts it on the page as a small component (plain HTML, no build step, like the Ask box).
+    Clicking a planet, or its name, zooms into it: the planet moves to the left and its numbers fade in
+    on the right, with Open in Stock Deep-Dive and Back. The zoom runs in the browser; only the Deep-Dive
+    button talks to Python. Orbits pause while the pointer is over the scene, so planets are easy to click.
 
 Privacy: the scene uses percentages only, never dollar amounts. While the account is locked it shows
 your watchlist with equal-sized planets, so nothing about your real holdings is revealed.
@@ -264,18 +265,9 @@ def scene(planets: list[dict], real: bool, view: str = "Today", picked: str | No
     return f'<div class="orr-scene">{svg}</div>'
 
 
-# ---------------------------------------------------------------- picking a planet
-def next_pick(current: str | None, value, seen) -> tuple[str | None, object]:
-    """What a component value means: a new click picks that planet, clicking the picked one again closes it.
-    Returns (pick, seen). Anything that isn't a fresh {"sym", "n"} leaves things as they are."""
-    if not isinstance(value, dict) or "sym" not in value or value.get("n") == seen:
-        return current, seen
-    sym = str(value["sym"])
-    return (None if sym == current else sym), value.get("n")
-
-
+# ---------------------------------------------------------------- the focus view
 def details(sym: str, planets: list[dict], quotes: dict, names: dict[str, str], real: bool) -> dict | None:
-    """Everything the detail card shows for one planet. Percent only, plus the share price."""
+    """Raw numbers for one planet. Percent only, plus the share price."""
     b = next((p for p in planets if p["symbol"] == sym), None)
     if b is None:
         return None
@@ -288,32 +280,176 @@ def details(sym: str, planets: list[dict], quotes: dict, names: dict[str, str], 
     }
 
 
+def _tone(v):
+    return "up" if (v or 0) > 0 else "down" if (v or 0) < 0 else ""
+
+
+def focus_info(planets: list[dict], quotes: dict, names: dict[str, str], real: bool) -> dict[str, dict]:
+    """What the focus view shows for each planet, already formatted (the browser only places it).
+
+    Unlocked: six even cells. Locked: two, and nothing about your holdings.
+    """
+    out = {}
+    by_weight = {b["symbol"]: i + 1 for i, b in enumerate(planets)}
+    for b in planets:
+        d = details(b["symbol"], planets, quotes, names, real)
+        cells = [["Price", f"${d['price']:,.2f}" if d["price"] else "—", ""],
+                 ["Today", (_sg(d["move"]) + "%") if d["move"] is not None else "—", _tone(d["move"])]]
+        if real:
+            cells += [["Impact today", (_sg(d["impact"]) + " pp") if d["impact"] is not None else "—", _tone(d["impact"])],
+                      ["Share of portfolio", f"{d['share']:.1f}%", ""],
+                      ["Since purchase", (_sg(d["gain"], 1) + "%") if d["gain"] is not None else "—", _tone(d["gain"])],
+                      ["Size rank", f"#{by_weight[b['symbol']]} of {len(planets)}", ""]]
+        sign = b.get("move") or 0
+        out[b["symbol"]] = {"symbol": d["symbol"], "name": d["name"], "cells": cells,
+                            "color": UP if sign > 0 else DOWN if sign < 0 else FLAT}
+    return out
+
+
+def deep_request(value, seen) -> tuple[str | None, object]:
+    """A fresh {"deep": SYMBOL, "n": id} from the component means: open that symbol in Stock Deep-Dive.
+    Returns (symbol or None, seen)."""
+    if not isinstance(value, dict) or not value.get("deep") or value.get("n") == seen:
+        return None, seen
+    return str(value["deep"]), value.get("n")
+
+
 # ---------------------------------------------------------------- the component
 COMPONENT = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><style>
 __FONTS__
 html,body{margin:0;background:transparent}
 __CSS__
-.orr-scene{margin:0}
+#wrap{position:relative;border-radius:14px;overflow:hidden}
+#stage .orr-scene{margin:0}
+#stage svg{transform-origin:50% 50%;transition:transform .85s cubic-bezier(.65,0,.25,1),opacity .6s ease .15s}
 .orr-hit{cursor:pointer;outline:none}
 .orr-hit:focus-visible circle:nth-child(2),.orr-hit:focus-visible rect{stroke:#f2e8d5;stroke-width:3;opacity:1}
+.focused .orr-orb{animation-play-state:paused}
+#focus{position:absolute;inset:0;display:grid;grid-template-columns:44% 56%;align-items:center;opacity:0;pointer-events:none;
+  background:radial-gradient(circle at 22% 50%,rgba(212,168,90,.16),transparent 52%),#0c0a07;transition:opacity .55s ease;
+  font-family:Jost,Inter,system-ui,sans-serif;color:#f2e8d5}
+#focus.open{opacity:1;pointer-events:auto}
+#fplanet{display:flex;align-items:center;justify-content:center;height:100%}
+#fplanet svg{width:min(290px,78%);height:auto;overflow:visible;transition:transform .95s cubic-bezier(.2,.75,.2,1)}
+.fring{transform-origin:150px 150px;animation:fring 26s linear infinite}
+@keyframes fring{to{transform:rotate(360deg)}}
+#finfo{padding:24px 56px 24px 12px}
+.m{opacity:0;transform:translateY(12px);transition:opacity .55s ease,transform .55s ease}
+#focus.open .m{opacity:1;transform:none}
+.kick{font-family:Cinzel,Georgia,serif;font-size:12px;letter-spacing:.3em;color:#d4a85a}
+.ttl{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:56px;line-height:1.02;margin-top:6px}
+.nm{font-family:'Cormorant Garamond',Georgia,serif;font-style:italic;font-size:21px;color:#b9ab92;min-height:1em}
+.grid{display:grid;gap:14px 28px;margin:22px 0 24px;padding-top:18px;border-top:1px solid rgba(212,168,90,.30)}
+.lab{font-size:11px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:#b9ab92}
+.val{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:34px;line-height:1.15;font-variant-numeric:tabular-nums}
+.val.up{color:#e9c46a}.val.down{color:#9fc0e6}
+.acts{display:flex;flex-wrap:wrap;gap:12px}
+.acts button{font:600 14px Jost,Inter,system-ui,sans-serif;min-height:44px;padding:0 20px;border-radius:10px;cursor:pointer;transition:box-shadow .2s,border-color .2s}
+.acts .go{background:#d4a85a;color:#0c0a07;border:1px solid #d4a85a}
+.acts .back{background:transparent;color:#f2e8d5;border:1px solid rgba(212,168,90,.45)}
+.acts button:hover{box-shadow:0 0 0 1px #d4a85a,0 6px 22px -10px rgba(212,168,90,.5)}
+.acts button:focus-visible{outline:2px solid #f2e8d5;outline-offset:2px}
+@media (max-width:720px){#focus{position:relative;inset:auto;display:none;grid-template-columns:1fr}#focus.open{display:grid}
+  #fplanet svg{width:150px}#finfo{padding:8px 20px 22px}.ttl{font-size:42px}.val{font-size:28px}
+  #wrap.focused #stage{display:none}}
+@media (prefers-reduced-motion:reduce){#stage svg,#fplanet svg,.m,#focus{transition:none}.fring{animation:none}}
 </style></head><body>
-<div id="root"></div>
+<div id="wrap"><div id="stage"></div>
+<div id="focus" role="dialog" aria-modal="false" aria-labelledby="fttl">
+  <div id="fplanet"></div>
+  <div id="finfo">
+    <div class="kick m">IN FOCUS</div>
+    <div class="ttl m" id="fttl"></div>
+    <div class="nm m" id="fname"></div>
+    <div class="grid" id="fgrid"></div>
+    <div class="acts m"><button class="go" id="fgo" type="button"></button><button class="back" id="fback" type="button">&larr; Back to the orrery</button></div>
+  </div>
+</div></div>
 <script>
-var n = 0, last = null;
+var last = null, info = {}, current = null, n = 0;
+var wrap = document.getElementById('wrap'), stage = document.getElementById('stage'), focusEl = document.getElementById('focus');
 function post(type, data) { var m = { isStreamlitMessage: true, type: type }; for (var k in data) m[k] = data[k]; window.parent.postMessage(m, '*'); }
-function fit() { post('streamlit:setFrameHeight', { height: Math.ceil(document.documentElement.getBoundingClientRect().height) }); }
-function pick(sym) { n += 1; post('streamlit:setComponentValue', { value: { sym: sym, n: Date.now() + '-' + n }, dataType: 'json' }); }
+function fit() { post('streamlit:setFrameHeight', { height: Math.ceil(wrap.getBoundingClientRect().height) }); }
+function svg() { return stage.querySelector('svg'); }
+function bigPlanet(color) {
+  return '<svg viewBox="0 0 300 300" aria-hidden="true"><defs><radialGradient id="g" cx="35%" cy="32%" r="75%">' +
+    '<stop offset="0" stop-color="#fffaf0"/><stop offset=".28" stop-color="' + color + '"/><stop offset="1" stop-color="#1a1209"/></radialGradient></defs>' +
+    '<circle cx="150" cy="150" r="142" fill="' + color + '" opacity=".10"/><circle cx="150" cy="150" r="112" fill="' + color + '" opacity=".10"/>' +
+    '<g class="fring"><ellipse cx="150" cy="150" rx="140" ry="34" fill="none" stroke="#d4a85a" stroke-width="2" opacity=".55" transform="rotate(-18 150 150)"/>' +
+    '<circle cx="290" cy="150" r="6" fill="#f2e8d5" transform="rotate(-18 150 150)"/></g>' +
+    '<circle cx="150" cy="150" r="84" fill="url(#g)" stroke="#d4a85a" stroke-width="2.5"/></svg>';
+}
+function fill(sym) {
+  var d = info[sym]; if (!d) return false;
+  document.getElementById('fplanet').innerHTML = bigPlanet(d.color);
+  document.getElementById('fttl').textContent = d.symbol;
+  document.getElementById('fname').textContent = d.name || '';
+  var g = document.getElementById('fgrid'); g.innerHTML = '';
+  g.style.gridTemplateColumns = 'repeat(' + (d.cells.length > 2 ? 3 : 2) + ', minmax(0, 1fr))';
+  d.cells.forEach(function (c) {
+    var cell = document.createElement('div'); cell.className = 'm';
+    var l = document.createElement('div'); l.className = 'lab'; l.textContent = c[0];
+    var v = document.createElement('div'); v.className = 'val ' + (c[2] || ''); v.textContent = c[1];
+    cell.appendChild(l); cell.appendChild(v); g.appendChild(cell);
+  });
+  document.getElementById('fgo').textContent = 'Open ' + d.symbol + ' in Stock Deep-Dive →';
+  var ms = focusEl.querySelectorAll('.m');
+  for (var i = 0; i < ms.length; i++) ms[i].style.transitionDelay = (0.45 + i * 0.07) + 's';
+  return true;
+}
+function planetBox(sym) {
+  var el = stage.querySelector('[data-sym="' + CSS.escape(sym) + '"]');
+  var c = el && el.querySelector('circle:nth-child(2)'); if (!c) return null;
+  var r = c.getBoundingClientRect(), s = svg().getBoundingClientRect();
+  return { x: r.left + r.width / 2 - s.left, y: r.top + r.height / 2 - s.top, size: r.width, sw: s.width, sh: s.height };
+}
+function open(sym, instant) {
+  if (!fill(sym)) return;
+  var b = planetBox(sym), sv = svg();
+  current = sym; wrap.classList.add('focused');
+  if (instant) { focusEl.style.transition = 'none'; Array.prototype.forEach.call(focusEl.querySelectorAll('.m'), function (m) { m.style.transition = 'none'; }); }
+  if (b && sv && !instant) {
+    sv.style.transformOrigin = b.x + 'px ' + b.y + 'px';
+    sv.style.transform = 'scale(4)'; sv.style.opacity = '0';
+    var ps = document.querySelector('#fplanet svg'), pr = ps.getBoundingClientRect(), wr = wrap.getBoundingClientRect();
+    if (pr.width) {
+    var dx = (b.x - (pr.left - wr.left + pr.width / 2)), dy = (b.y - (pr.top - wr.top + pr.height / 2));
+    var sc = Math.max(0.08, b.size / (pr.width * 0.56));
+    ps.style.transition = 'none'; ps.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + sc + ')';
+    ps.getBoundingClientRect();
+    ps.style.transition = ''; requestAnimationFrame(function () { ps.style.transform = 'none'; });
+    }
+  } else if (sv) { sv.style.transition = 'none'; sv.style.transform = 'scale(4)'; sv.style.opacity = '0'; }
+  focusEl.classList.add('open');
+  if (instant) { focusEl.getBoundingClientRect(); focusEl.style.transition = ''; Array.prototype.forEach.call(focusEl.querySelectorAll('.m'), function (m) { m.style.transition = ''; }); }
+  setTimeout(function () { document.getElementById('fback').focus({ preventScroll: true }); }, instant ? 0 : 700);
+  fit();
+}
+function close() {
+  var sym = current; current = null;
+  Array.prototype.forEach.call(focusEl.querySelectorAll('.m'), function (m) { m.style.transitionDelay = '0s'; });
+  focusEl.classList.remove('open');
+  var sv = svg(); if (sv) { sv.style.transition = ''; sv.style.transform = 'none'; sv.style.opacity = '1'; }
+  setTimeout(function () { wrap.classList.remove('focused'); fit();
+    var el = sym && stage.querySelector('[data-sym="' + CSS.escape(sym) + '"]'); if (el) el.focus({ preventScroll: true }); }, 650);
+}
 function wire() {
-  document.querySelectorAll('[data-sym]').forEach(function (el) {
-    el.addEventListener('click', function () { pick(el.getAttribute('data-sym')); });
-    el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(el.getAttribute('data-sym')); } });
+  stage.querySelectorAll('[data-sym]').forEach(function (el) {
+    el.addEventListener('click', function () { open(el.getAttribute('data-sym')); });
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(el.getAttribute('data-sym')); } });
   });
 }
+document.getElementById('fback').onclick = close;
+document.getElementById('fgo').onclick = function () { if (current) { n += 1; post('streamlit:setComponentValue', { value: { deep: current, n: Date.now() + '-' + n }, dataType: 'json' }); } };
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && current) close(); });
 window.addEventListener('message', function (e) {
   var d = e.data; if (!d || d.type !== 'streamlit:render') return;
-  var html = (d.args || {}).html || '';
-  if (html !== last) { last = html; document.getElementById('root').innerHTML = html; wire(); }
+  var a = d.args || {}; info = a.info || {};
+  if (a.html !== last) {
+    last = a.html; stage.innerHTML = a.html || ''; wire();
+    if (current) { if (info[current]) open(current, true); else { current = null; focusEl.classList.remove('open'); wrap.classList.remove('focused'); } }
+  }
   fit();
 });
 window.addEventListener('resize', fit);
@@ -321,11 +457,14 @@ post('streamlit:componentReady', { apiVersion: 1 });
 fit();
 </script></body></html>"""
 
+FOCUS_FONTS = ("@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600"
+               "&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Jost:wght@400;500;600&display=swap');")
+
 
 def component_html() -> str:
     """The component page. Its CSS is the scene's own rules (an iframe doesn't see the page's stylesheet)."""
     scene_rules = "\n".join(line for line in theme_css("dark").splitlines() if ".orr-" in line or "@keyframes orr" in line or "orr-tw" in line)
-    return COMPONENT.replace("__FONTS__", FONTS).replace("__CSS__", scene_rules)
+    return COMPONENT.replace("__FONTS__", FOCUS_FONTS).replace("__CSS__", scene_rules)
 
 
 def component_dir() -> str:
@@ -359,31 +498,21 @@ def _component(st):
 
 
 def _card(st, info: dict) -> None:
-    """The detail card under the orrery, in plain Streamlit so it matches every other card."""
+    """Fallback only (if the component can't load): the same numbers as a plain Streamlit card."""
     import ui
     with st.container(border=True):
-        head = f"**{info['symbol']}**" + (f" · {info['name']}" if info["name"] else "")
         ui.label("In focus")
-        st.markdown(ui.esc(head))
-        cols = st.columns(5 if info["real"] else 2)
-        cols[0].metric("Price", f"${info['price']:,.2f}" if info["price"] else "—")
-        cols[1].metric("Today", (_sg(info["move"]) + "%") if info["move"] is not None else "—")
-        if info["real"]:
-            cols[2].metric("Share of portfolio", f"{info['share']:.1f}%")
-            cols[3].metric("Impact today", (_sg(info["impact"]) + " pp") if info["impact"] is not None else "—",
-                           help="Percentage points this holding added to or took from your portfolio today.")
-            cols[4].metric("Since purchase", (_sg(info["gain"], 1) + "%") if info["gain"] is not None else "—")
-        a, b = st.columns([3, 1])
-        with a:
-            ui.deep_dive_button(info["symbol"], f"orrery_deep_{info['symbol']}", f"Open {info['symbol']} in Stock Deep-Dive →")
-        if b.button("Close", key="orrery_close"):
-            st.session_state.pop("orrery_pick", None)
-            st.rerun()
+        st.markdown(ui.esc(f"**{info['symbol']}**" + (f" · {info['name']}" if info["name"] else "")))
+        cells = info["cells"]
+        cols = st.columns(3 if len(cells) > 2 else 2)
+        for i, (lab, val, _) in enumerate(cells):
+            cols[i % len(cols)].metric(lab, val)
+        ui.deep_dive_button(info["symbol"], f"orrery_deep_{info['symbol']}", f"Open {info['symbol']} in Stock Deep-Dive →")
 
 
 def show(weights: dict[str, float], quotes: dict, tickers: list[str],
          gains: dict[str, float | None] | None = None, names: dict[str, str] | None = None) -> None:
-    """Draw the orrery with its view switch and, if a planet is picked, its detail card (only call when is_on())."""
+    """Draw the orrery with its view switch (only call when is_on()). Picking a planet happens in the browser."""
     import streamlit as st
     ss = st.session_state
     planets, real = bodies(weights, quotes, tickers, gains)
@@ -393,25 +522,17 @@ def show(weights: dict[str, float], quotes: dict, tickers: list[str],
     if real:
         choice = st.segmented_control("Orrery view", VIEWS, default="Today", key="orrery_view", label_visibility="collapsed")
         view = choice if choice in VIEWS else "Today"
-    syms = {p["symbol"] for p in planets}
-    pick, seen = next_pick(ss.get("orrery_pick"), ss.get("orrery_comp"), ss.get("orrery_seen"))
-    pick = pick if pick in syms else None
-    ss["orrery_pick"], ss["orrery_seen"] = pick, seen
-    redraw = False
+    info = focus_info(planets, quotes, names or {}, real)
+    deep = None
     try:
         comp = _component(st)
-        value = comp(html=scene(planets, real, view, pick, interactive=True), key="orrery_comp", default=None)
-        after = next_pick(pick, value, seen)          # a click that arrived with this run: redraw with it
-        if after != (pick, seen):
-            ss["orrery_pick"], ss["orrery_seen"] = after[0] if after[0] in syms else None, after[1]
-            redraw = True
+        value = comp(html=scene(planets, real, view, interactive=True), info=info, key="orrery_comp", default=None)
+        deep, ss["orrery_seen"] = deep_request(value, ss.get("orrery_seen"))
     except Exception:  # noqa: BLE001  (component can't load: still show the scene, pick by name instead)
-        st.markdown(scene(planets, real, view, pick), unsafe_allow_html=True)
+        st.markdown(scene(planets, real, view), unsafe_allow_html=True)
         chosen = st.pills("Details for", [p["symbol"] for p in planets], key="orrery_pills")
-        pick = chosen if chosen in syms else None
-    if redraw:
-        st.rerun()
-    if pick:
-        info = details(pick, planets, quotes, names or {}, real)
-        if info:
-            _card(st, info)
+        if chosen in info:
+            _card(st, info[chosen])
+    if deep:
+        ss["deep_symbol"] = deep
+        st.switch_page("pages/8_Deep_Dive.py")
