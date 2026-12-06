@@ -114,7 +114,13 @@ button[data-baseweb="tab"] {{ font-weight: 600; letter-spacing: .01em; }}
 def apply() -> None:
     """Inject the shared stylesheet, and say hello once per visit. Call once per page, right after st.set_page_config."""
     import streamlit as st
-    st.markdown(f"<style>\n{css(mode())}\n</style>", unsafe_allow_html=True)
+    import orrery
+    m = mode()
+    if orrery.is_on():  # the Orrery look layers on top; switched in the sidebar (app.py)
+        sheet = f"{orrery.FONTS}\n{css(m)}\n{orrery.theme_css(m)}"
+    else:
+        sheet = css(m)
+    st.markdown(f"<style>\n{sheet}\n</style>", unsafe_allow_html=True)
     welcome()
 
 

@@ -25,6 +25,7 @@ import idea_lib as il
 import idea_state as ist
 import learn_lib as ll
 import market_data as md
+import orrery
 import portfolio_state as ps
 
 st.set_page_config(page_title="Investing Dashboard", layout="wide")
@@ -322,6 +323,7 @@ def main():
     )
 
     status_box = st.container()  # filled once the quotes below have loaded
+    orrery_box = st.container()  # the Orrery look's live scene, also filled once quotes are in
     ui.nav_tiles()
     st.subheader("Ask your dashboard")
     assistant_box = st.container()  # filled once the quotes below have loaded
@@ -379,6 +381,9 @@ def main():
     render_assistant(assistant_box, portfolio, quotes, tickers, api_key)
     with status_box:
         ui.status_strip(ui.data_status(quotes, ps.configured(), ps.is_unlocked(), portfolio is not None))
+    if orrery.is_on():
+        with orrery_box:
+            orrery.show(weights, quotes, tickers)
 
     if portfolio:
         render_portfolio_headline(portfolio, quotes)

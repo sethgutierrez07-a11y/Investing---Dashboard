@@ -20,4 +20,7 @@ pages = [
     st.Page("pages/7_Learn.py", title="Learn", icon="🎓", url_path="Learn"),
 ]
 
+import orrery  # noqa: E402
+
+orrery.switch()  # "Orrery look" on/off, in the sidebar of every page
 st.navigation(pages, position="top").run()
