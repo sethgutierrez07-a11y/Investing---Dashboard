@@ -196,35 +196,43 @@ def test_symbols_are_escaped_inside_button_attributes():
     assert '"><b>' not in html and "&quot;&gt;&lt;b&gt;" in html
 
 
-def test_next_pick_opens_switches_closes_and_ignores_repeats():
-    assert orrery.next_pick(None, {"sym": "VOO", "n": "1"}, None) == ("VOO", "1")
-    assert orrery.next_pick("VOO", {"sym": "QQQM", "n": "2"}, "1") == ("QQQM", "2")
-    assert orrery.next_pick("QQQM", {"sym": "QQQM", "n": "3"}, "2") == (None, "3")      # click it again: close
-    assert orrery.next_pick("VOO", {"sym": "QQQM", "n": "2"}, "2") == ("VOO", "2")       # same click seen twice
-    for junk in (None, "VOO", 5, {"n": "9"}, MagicMock()):
-        assert orrery.next_pick("VOO", junk, "2") == ("VOO", "2")
-
-
-def test_details_show_holdings_info_only_when_unlocked():
+def test_focus_info_gives_six_even_cells_unlocked_and_two_locked():
     planets, real = orrery.bodies(W, Q, [], G)
-    d = orrery.details("QQQM", planets, Q, {"QQQM": "Invesco NASDAQ 100"}, real)
-    assert d["price"] == 248.1 and d["move"] == 1.64 and d["share"] == 24.5 and d["gain"] == 19.3
-    assert d["impact"] == pytest.approx(24.5 * 1.64 / 100) and d["name"] == "Invesco NASDAQ 100"
+    info = orrery.focus_info(planets, Q, {"QQQM": "Invesco NASDAQ 100"}, real)
+    q = info["QQQM"]
+    assert q["name"] == "Invesco NASDAQ 100" and [c[0] for c in q["cells"]] == ["Price", "Today", "Impact today", "Share of portfolio", "Since purchase", "Size rank"]
+    assert [c[1] for c in q["cells"]] == ["$248.10", "+1.64%", "+0.40 pp", "24.5%", "+19.3%", "#3 of 3"]
+    assert q["cells"][1][2] == "up" and info["SCHD"]["cells"][1][2] == "down" and q["color"] == orrery.UP
     lp, lr = orrery.bodies({}, Q, ["VOO"])
-    ld = orrery.details("VOO", lp, Q, {}, lr)
-    assert ld["share"] is None and ld["impact"] is None and ld["gain"] is None and ld["price"] == 612.3
+    locked = orrery.focus_info(lp, Q, {}, lr)["VOO"]
+    assert [c[0] for c in locked["cells"]] == ["Price", "Today"]                       # nothing about your holdings
+
+
+def test_details_are_raw_numbers_and_unknown_symbols_are_none():
+    planets, real = orrery.bodies(W, Q, [], G)
+    d = orrery.details("QQQM", planets, Q, {}, real)
+    assert d["price"] == 248.1 and d["share"] == 24.5 and d["impact"] == pytest.approx(24.5 * 1.64 / 100)
     assert orrery.details("NOPE", planets, Q, {}, real) is None
 
 
-def test_component_page_is_self_contained():
+def test_deep_request_only_acts_on_a_fresh_button_press():
+    assert orrery.deep_request({"deep": "VOO", "n": "1"}, None) == ("VOO", "1")
+    assert orrery.deep_request({"deep": "VOO", "n": "1"}, "1") == (None, "1")        # same press seen again
+    for junk in (None, "VOO", 5, {"n": "9"}, {"deep": "", "n": "9"}, MagicMock()):
+        assert orrery.deep_request(junk, "1") == (None, "1")
+
+
+def test_component_page_is_self_contained_and_animates_the_zoom():
     h = orrery.component_html()
     assert "__" not in h.replace("__proto__", "") and "<script src" not in h
-    assert "orr-spin" in h and "animation-play-state: paused" in h and "streamlit:componentReady" in h
-    assert "setComponentValue" in h and "keydown" in h                              # mouse and keyboard
+    for s in ("orr-spin", "animation-play-state: paused", "streamlit:componentReady", "setComponentValue",
+              "scale(4)", "transitionDelay", "Escape", "Back to the orrery", "prefers-reduced-motion", "textContent"):
+        assert s in h, s
+    assert "innerHTML = d." not in h and "innerHTML=d." not in h          # numbers go in as text, never as HTML
 
 
 # ---------------------------------------------------------------- on the page
-def run_show(value=None, state=None, weights=W, comp_error=False):
+def run_show(value=None, state=None, weights=W, comp_error=False, pills=None):
     st = MagicMock()
     st.session_state = {} if state is None else state
     st.segmented_control.return_value = "Today"
@@ -233,42 +241,40 @@ def run_show(value=None, state=None, weights=W, comp_error=False):
     def cols(spec):
         out = [MagicMock() for _ in range(spec if isinstance(spec, int) else len(spec))]
         for c in out:
-            c.button.return_value = False                                          # real buttons are False until clicked
+            c.button.return_value = False
         return out
     st.columns.side_effect = cols
     st.button.return_value = False
-    st.pills.return_value = None
-    st.rerun.side_effect = RuntimeError("rerun")
+    st.pills.return_value = pills
     orrery._COMPONENT = None
     saved = sys.modules.get("streamlit")
     sys.modules["streamlit"] = st
     try:
-        try:
-            orrery.show(weights, Q, ["SCHD", "VOO", "QQQM"], G, {"VOO": "Vanguard S&P 500"})
-        except RuntimeError as e:
-            assert str(e) == "rerun"
+        orrery.show(weights, Q, ["SCHD", "VOO", "QQQM"], G, {"VOO": "Vanguard S&P 500"})
     finally:
         sys.modules["streamlit"] = saved
     return st, comp
 
 
-def test_a_click_is_remembered_and_the_page_redraws_once():
+def test_the_component_gets_the_scene_and_every_planets_focus_info():
+    st, comp = run_show()
+    kw = comp.call_args.kwargs
+    assert 'data-sym="VOO"' in kw["html"] and set(kw["info"]) == {"SCHD", "VOO", "QQQM"} and kw["key"] == "orrery_comp"
+    assert not st.switch_page.called and not st.container.called                   # no Streamlit card any more
+
+
+def test_the_deep_dive_button_opens_that_stock_once():
     state = {}
-    st, comp = run_show({"sym": "VOO", "n": "a"}, state)
-    assert state["orrery_pick"] == "VOO" and state["orrery_seen"] == "a" and st.rerun.called
-    html = comp.call_args.kwargs["html"]
-    assert 'data-sym="VOO"' in html and comp.call_args.kwargs["key"] == "orrery_comp"
-
-
-def test_the_picked_planet_gets_its_card_with_a_deep_dive_button():
-    state = {"orrery_pick": "VOO", "orrery_seen": "a"}
-    st, comp = run_show({"sym": "VOO", "n": "a"}, state)
-    assert not st.rerun.called and "VOO" in str(st.markdown.call_args_list)
-    assert any("Open VOO in Stock Deep-Dive" in str(c) for c in st.button.call_args_list)
+    st, _ = run_show({"deep": "VOO", "n": "a"}, state)
+    assert state["deep_symbol"] == "VOO" and st.switch_page.call_args.args[0] == "pages/8_Deep_Dive.py"
+    state.pop("deep_symbol")
+    st, _ = run_show({"deep": "VOO", "n": "a"}, state)                             # coming back to the home page
+    assert "deep_symbol" not in state and not st.switch_page.called
 
 
 def test_locked_has_no_view_switch_and_a_broken_component_falls_back_to_names():
     st, _ = run_show(weights={})
     assert not st.segmented_control.called
-    st, _ = run_show(comp_error=True)
+    st, _ = run_show(comp_error=True, pills="VOO")
     assert st.pills.called and any('class="orr-scene"' in str(c) for c in st.markdown.call_args_list)
+    assert any("Open VOO in Stock Deep-Dive" in str(c) for c in st.button.call_args_list)
